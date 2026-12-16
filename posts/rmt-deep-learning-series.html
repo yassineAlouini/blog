@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Random Matrices Meet Deep Learning — series roadmap</title>
-<meta name="description" content="The plan for a multi-post series on the unexpected links between random matrix theory and deep learning.">
+<meta name="description" content="The seven-post roadmap for the unexpected links between random matrix theory and deep learning, with runnable companion code.">
 <link rel="stylesheet" href="../assets/style.css?v=shared-navigation-2">
 <link rel="stylesheet" href="../assets/pygments.css">
 <link rel="stylesheet" href="/assets/site-navigation.css?v=1">
@@ -20,149 +20,229 @@
 <article>
   <header class="post-head">
     <div class="tags"><span class="tag tag--wip">WIP</span><span class="tag">Random Matrix Theory</span><span class="tag">Deep Learning Theory</span><span class="tag">Series</span></div>
-    <h1>Random Matrices Meet Deep Learning — series roadmap</h1>
-    <p class="subtitle">The plan for a multi-post series on the unexpected links between random matrix theory and deep learning.</p>
+    <div class="post-title-row"><h1>Random Matrices Meet Deep Learning — series roadmap</h1><time datetime="2026-12-11">Updated 11 December 2026</time></div>
+    <p class="subtitle">The seven-post roadmap for the unexpected links between random matrix theory and deep learning, with runnable companion code.</p>
     
   </header>
   
-  <div class="nb"><div class="md"><!-- DRAFT / SERIES ROADMAP — planning doc, not yet registered in build.py.
-     Organizes a multi-post series on RMT × deep learning. Each post has an
-     explicit "unexpected link" as its spine. The free-probability post
-     (_static/free-probability-deep-learning.md) is Post 1. -->
+  <div class="nb"><div class="md"><p class="eyebrow">Series roadmap · updated 11 December 2026</p>
 
 <blockquote>
-<p><strong>Status: series roadmap (draft).</strong> A planning document for a series of blog
-posts. The thesis, the per-post hooks, and the dependency order live here; each
-post gets its own <code>_static/&lt;slug&gt;.md</code> as it's written.</p>
+<p><strong>Status: work-in-progress series hub.</strong> The thesis, per-post hooks, dependency
+graph and runnable companion code live here; each post links out as its draft
+is published. Post 1 is already scaffolded at
+<a href="free-probability-deep-learning.html">Free Probability &amp; Deep Learning (draft)</a>,
+and the broader non-RMT landscape is surveyed in
+<a href="deep-learning-theory-2026.html">Deep Learning Theory After Roberts, Yaida &amp; Hanin</a>.</p>
 </blockquote>
-<h2>Random Matrices Meet Deep Learning — a series</h2>
 <p><strong>The thesis.</strong> The central objects of deep learning are <em>large random matrices</em>:
-weight matrices, input–output Jacobians, loss Hessians, kernels (CK/NTK), data
-covariances. Random Matrix Theory (RMT) is the physics of their <strong>eigenvalue
-spectra</strong>. The fun isn't that RMT <em>applies</em> — it's that it keeps producing results
-that are genuinely <strong>surprising</strong>: phenomena practitioners discovered empirically
-(double descent, scaling laws, trainability of very deep nets, &quot;spikes&quot; in the
-Hessian) turn out to be <em>predicted</em>, sometimes exactly, by a spectral law written
-down decades earlier for nuclear physics or statistics.</p>
-<p><strong>Editorial rule for the series.</strong> Every post is built around <em>one</em> unexpected link:
-<em>&quot;you'd never guess that [DL phenomenon] is really [RMT object].&quot;</em> Lead with the
-surprise, then earn it. Keep an honest &quot;where it breaks&quot; note in each.</p>
-<hr />
-<h3>The arc (each post = one unexpected link)</h3>
+weight matrices, input–output Jacobians, loss Hessians, kernels (CK/NTK), and
+data covariances. Random Matrix Theory (RMT) is the physics of their <strong>eigenvalue
+spectra</strong>. What makes the connection compelling is not merely that RMT <em>applies</em>,
+but that it keeps producing genuinely <strong>surprising</strong> predictions: empirical
+phenomena discovered by practitioners—double descent, neural scaling laws, the
+trainability of ultra-deep networks, and outlier &quot;spikes&quot; in the Hessian—turn
+out to follow spectral laws derived decades earlier for nuclear physics and
+high-dimensional statistics.</p>
+<p><strong>Editorial rule for the series.</strong> Every post is built around <em>one</em> unexpected
+link: <em>&quot;you'd never guess that [DL phenomenon] is really [RMT object].&quot;</em> Lead
+with the surprise, earn the mathematics step by step, illustrate it with runnable
+NumPy/PyTorch code, and close with an honest <strong>&quot;where it breaks&quot;</strong> section.</p>
+<nav aria-label="Article contents">
+<ol>
+<li><a href="#overview">Series map &amp; at-a-glance index</a></li>
+<li><a href="#arc">The seven-post arc</a></li>
+<li><a href="#reading-order">Dependency &amp; reading order</a></li>
+<li><a href="#toolkit">Companion <code>rmtdl</code> toolkit &amp; runnable examples</a></li>
+<li><a href="#references">Series-wide references</a></li>
+</ol>
+</nav>
+
+<h2 id="overview">Series map &amp; at-a-glance index</h2>
+
+<figure class="figure">
+<img src="../assets/rmt-series-map.svg" width="760" height="476" loading="lazy" alt="Series dependency map: Post 1 (Free Probability and Spectral Toolbox) feeds five independent posts (Post 2 Heavy Tails, Post 3 Double Descent, Post 4 Scaling Laws, Post 5 Spectral Universality, Post 6 Spikes and BBP), all converging into Post 7 (Where RMT Breaks Down).">
+<figcaption class="cap">Dependency structure of the series. Post 1 builds the shared spectral toolbox (\(\boxplus\), \(\boxtimes\), Marchenko–Pastur and Wigner semicircle); Posts 2–6 can be read in any order, and Post 7 collects the regimes where clean random-matrix assumptions break down.</figcaption>
+</figure>
+
+<table>
+<thead>
+<tr>
+  <th>Post</th>
+  <th>RMT tool</th>
+  <th>Deep learning phenomenon</th>
+  <th>Companion code</th>
+  <th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><strong>1</strong></td>
+  <td>Free convolution (<span class="math">\(\boxplus\)</span>, <span class="math">\(\boxtimes\)</span>)</td>
+  <td>Hessian curvature &amp; deep Jacobian isometry</td>
+  <td><code>01</code>, <code>02</code>, <code>03</code></td>
+  <td><a href="free-probability-deep-learning.html">Draft live</a></td>
+</tr>
+<tr>
+  <td><strong>2</strong></td>
+  <td>Heavy-tailed spectra (<span class="math">\(\rho(\lambda)\sim\lambda^{-\alpha}\)</span>)</td>
+  <td>Weight-only generalization gauges (HT-SR)</td>
+  <td><code>04_heavy_tails.py</code></td>
+  <td>Planned</td>
+</tr>
+<tr>
+  <td><strong>3</strong></td>
+  <td>Marchenko–Pastur lower edge (<span class="math">\(\lambda_-\to 0\)</span>)</td>
+  <td>Double descent at the interpolation peak</td>
+  <td><code>05_double_descent.py</code></td>
+  <td>Planned</td>
+</tr>
+<tr>
+  <td><strong>4</strong></td>
+  <td>Power-law covariance resolvents</td>
+  <td>Neural scaling-law exponents</td>
+  <td>Planned</td>
+  <td>Planned</td>
+</tr>
+<tr>
+  <td><strong>5</strong></td>
+  <td>Bulk &amp; edge universality (Tracy–Widom)</td>
+  <td>Architecture-invariant spectral edges</td>
+  <td><code>01</code>–<code>03</code></td>
+  <td>Planned</td>
+</tr>
+<tr>
+  <td><strong>6</strong></td>
+  <td>Spiked models &amp; BBP threshold</td>
+  <td>Hessian / Gram outliers tracking classes</td>
+  <td><code>06_spikes_bbp.py</code></td>
+  <td>Planned</td>
+</tr>
+<tr>
+  <td><strong>7</strong></td>
+  <td>Finite-<span class="math">\(n\)</span> &amp; non-Gaussian departures</td>
+  <td>Feature learning &amp; non-Wishart Hessians</td>
+  <td><a href="deep-learning-theory-2026.html">DL Theory 2026</a></td>
+  <td>Capstone</td>
+</tr>
+</tbody>
+</table>
+<h2 id="arc">The seven-post arc</h2>
+
+<p>Each entry below pairs the spectral mechanism with its deep-learning counterpart
+and notes upfront where the clean asymptotic picture stops holding.</p>
 <h4>Post 1 — The semicircle hiding in your loss landscape</h4>
-<p><em>RMT idea:</em> <strong>free probability &amp; free convolution</strong> (R-transform / ⊞, S-transform / ⊠).
-<em>DL objects:</em> the <strong>Hessian</strong> (a sum → ⊞) and the <strong>Jacobian</strong> (a product → ⊠).
-<em>The unexpected link:</em> you can train a <strong>10,000-layer</strong> vanilla network by <em>tuning a
-free-multiplicative-convolution spectrum</em> (dynamical isometry) — and the loss
-Hessian's shape (convex bowl vs. saddle-riddled) is a <strong>Wishart ⊞ Wigner</strong> density
-that morphs with the loss value.
-<em>Draft:</em> <code>_static/free-probability-deep-learning.md</code> (already scaffolded &amp; reviewed).
-<em>Status:</em> outline complete, prose pending. <strong>This is the theory backbone for the series.</strong></p>
+<ul>
+<li><strong>RMT idea:</strong> free probability and free convolution—the <span class="math">\(R\)</span>-transform for additive sums (<span class="math">\(\boxplus\)</span>) and the <span class="math">\(S\)</span>-transform for multiplicative products (<span class="math">\(\boxtimes\)</span>).</li>
+<li><strong>DL objects:</strong> the <strong>loss Hessian</strong> (decomposed as a sum, <span class="math">\(\mathrm{Wishart} \boxplus \mathrm{Wigner}\)</span>) and the <strong>input–output Jacobian</strong> (a layerwise matrix product <span class="math">\(J = \prod_{\ell=1}^L D^{(\ell)} W^{(\ell)}\)</span>).</li>
+<li><strong>Unexpected link:</strong> you can train a 10,000-layer vanilla network without skip connections by tuning a free-multiplicative-convolution spectrum to <strong>dynamical isometry</strong> (<span class="math">\(\sigma_i(J) \approx 1\)</span>), while the loss Hessian's transition from convex bowl to saddle-riddled surface follows a <span class="math">\(\mathrm{Wishart} \boxplus \mathrm{Wigner}\)</span> density that shifts with the loss value.</li>
+<li><strong>Where it breaks:</strong> asymptotic freeness holds cleanly at initialization and in simplified models, whereas trained networks develop correlated weights and heavy-tailed spectra that violate clean free-product independence.</li>
+<li><strong>Status &amp; code:</strong> <a href="free-probability-deep-learning.html">Free Probability &amp; Deep Learning (draft)</a> — outline complete, prose in progress; paired with <code>code/examples/01_asymptotic_freeness.py</code>, <code>02_hessian_wishart_wigner.py</code> and <code>03_jacobian_isometry.py</code>. <strong>Theory backbone for the series.</strong></li>
+</ul>
 <h4>Post 2 — Heavy tails know your test accuracy</h4>
-<p><em>RMT idea:</em> <strong>heavy-tailed spectra / power laws</strong> (vs. the clean Marchenko–Pastur bulk).
-<em>DL object:</em> trained <strong>weight matrices</strong>.
-<em>The unexpected link:</em> fit a power law to a weight matrix's eigenvalue density and
-its <strong>exponent predicts generalization</strong> — <em>without ever touching the test set, the
-training labels, or even the data.</em> Heavy-Tailed Self-Regularization (Martin &amp;
-Mahoney); the <code>weightwatcher</code> tool operationalizes it. Also: the &quot;5+1 phases&quot; a
-weight spectrum passes through during training (random → bulk+spikes → heavy-tailed).
-<em>Why it's surprising:</em> generalization, allegedly a data-dependent quantity, leaves a
-fingerprint in the <em>weights alone</em>.</p>
+<ul>
+<li><strong>RMT idea:</strong> heavy-tailed empirical spectral densities <span class="math">\(\rho(\lambda) \sim \lambda^{-\alpha}\)</span> compared against the finite-support Marchenko–Pastur bulk.</li>
+<li><strong>DL object:</strong> trained <strong>layer weight matrices</strong> <span class="math">\(W^{(\ell)}\)</span> (via <span class="math">\(W^{(\ell)\top}W^{(\ell)}\)</span>).</li>
+<li><strong>Unexpected link:</strong> fitting a power-law tail exponent <span class="math">\(\alpha\)</span> to a trained weight matrix's eigenvalue density tracks generalization quality—<em>without touching the test set, labels, or even the input data</em>. Martin and Mahoney's Heavy-Tailed Self-Regularization (HT-SR) framework maps training through &quot;5+1 phases&quot; (from random bulk to bulk+spikes to moderately heavy-tailed <span class="math">\(2 \le \alpha \le 4\)</span>), operationalized in <code>weightwatcher</code>.</li>
+<li><strong>Where it breaks:</strong> tail-exponent estimation can be sensitive to layer shape, explicit weight decay, normalization layers and fitting cutoffs; correlation with test accuracy across checkpoints is empirical rather than a worst-case generalization bound.</li>
+<li><strong>Status &amp; code:</strong> planned; companion simulation ready in <code>code/examples/04_heavy_tails.py</code>.</li>
+</ul>
 <h4>Post 3 — Double descent is a Marchenko–Pastur edge</h4>
-<p><em>RMT idea:</em> the <strong>Marchenko–Pastur law</strong> and the divergence of the <strong>smallest
-eigenvalue</strong> as the aspect ratio → 1.
-<em>DL phenomenon:</em> the <strong>double-descent</strong> test-error curve.
-<em>The unexpected link:</em> the notorious error <em>explosion at the interpolation threshold</em>
-(<span class="math">\(n \approx p\)</span>) is just the MP edge — the sample-covariance / feature-Gram matrix
-becomes <strong>ill-conditioned</strong> exactly there, and <em>over</em>-parameterizing past it
-<strong>improves conditioning</strong> and lowers error. The bump isn't mysterious; it's a
-vanishing eigenvalue. (Belkin et al.; Hastie–Montanari–Rosset–Tibshirani;
-Mei–Montanari; Nakkiran et al.)</p>
+<ul>
+<li><strong>RMT idea:</strong> the <strong>Marchenko–Pastur law</strong> for aspect ratio <span class="math">\(\gamma = p/n\)</span>, whose support edges are <span class="math">\(\lambda_\pm = \sigma^2(1 \pm \sqrt{\gamma})^2\)</span>, so the smallest nonzero eigenvalue collapses as <span class="math">\(\lambda_- \to 0\)</span> when <span class="math">\(\gamma \to 1\)</span>.</li>
+<li><strong>DL phenomenon:</strong> the <strong>double-descent</strong> test-error curve across the interpolation threshold (<span class="math">\(n \approx p\)</span>).</li>
+<li><strong>Unexpected link:</strong> the notorious test-error spike at <span class="math">\(n \approx p\)</span> is simply the Marchenko–Pastur edge hitting zero—the feature Gram matrix becomes maximally ill-conditioned right at <span class="math">\(\gamma = 1\)</span>, amplifying label noise, while adding <em>more</em> parameters (<span class="math">\(\gamma > 1\)</span>) pushes the nonzero spectrum back away from zero and lowers minimum-norm interpolation variance.</li>
+<li><strong>Where it breaks:</strong> exact Stieltjes-transform risk curves describe ridgeless linear and random-feature models; full nonlinear deep networks also exhibit epoch-wise double descent and feature-learning shifts beyond fixed random features.</li>
+<li><strong>Status &amp; code:</strong> planned; companion simulation ready in <code>code/examples/05_double_descent.py</code>.</li>
+</ul>
 <h4>Post 4 — Scaling laws fall out of a power-law spectrum</h4>
-<p><em>RMT idea:</em> <strong>spectra of random-feature / kernel matrices</strong> when the <strong>data
-covariance is power-law</strong>.
-<em>DL phenomenon:</em> <strong>neural scaling laws</strong> (loss ∝ (data or params)<span class="math">\(^{-\alpha}\)</span>).
-<em>The unexpected link:</em> a <em>solvable</em> random-feature model reproduces the empirical
-scaling exponents analytically — and the exponent <span class="math">\(\alpha\)</span> is <strong>set by the power-law
-tail of the data covariance spectrum</strong>. The &quot;magic numbers&quot; in scaling-law plots are
-an RMT readout of the dataset's spectrum. (Maloney, Roberts &amp; Sully, <em>A Solvable
-Model of Neural Scaling Laws</em>, arXiv:2210.16859; Bahri et al., <em>Explaining Neural
-Scaling Laws</em>.)</p>
+<ul>
+<li><strong>RMT idea:</strong> resolvents and spectra of random-feature / kernel Gram matrices when the <strong>data covariance eigenvalues decay as a power law</strong>, <span class="math">\(\lambda_k \sim k^{-\alpha}\)</span>.</li>
+<li><strong>DL phenomenon:</strong> empirical <strong>neural scaling laws</strong>, <span class="math">\(\mathcal{L}(N, D) - \mathcal{L}_\infty \propto N^{-\alpha_N} + D^{-\alpha_D}\)</span>.</li>
+<li><strong>Unexpected link:</strong> solvable random-feature models reproduce empirical power-law scaling exponents analytically, showing that the exponent is governed directly by the spectral decay of the underlying data covariance and target projections.</li>
+<li><strong>Where it breaks:</strong> fixed-feature RMT predicts kernel-regime exponents; as discussed in <a href="deep-learning-theory-2026.html#scaling-laws">Section 4 of Deep Learning Theory After Roberts, Yaida &amp; Hanin</a>, strong feature learning can improve scaling exponents on hard targets outside the initial kernel's RKHS.</li>
+<li><strong>Status &amp; code:</strong> planned.</li>
+</ul>
 <h4>Post 5 — Universality: the spectral edge ignores your architecture</h4>
-<p><em>RMT idea:</em> <strong>universality</strong> — Wigner semicircle, Tracy–Widom edge, local eigenvalue
-spacing — laws that don't depend on microscopic details.
-<em>DL object:</em> Hessian / Jacobian / weight spectra across architectures &amp; nonlinearities.
-<em>The unexpected link:</em> swap the nonlinearity, the init, the data — and the
-<strong>limiting bulk and the microscopic edge statistics stay the same</strong>. Deep nets
-inherit RMT's universality, which is <em>why</em> RMT predictions transfer at all.
-(Pennington–Schoenholz–Ganguli spectral universality; Tracy–Widom at the Hessian edge.)</p>
+<ul>
+<li><strong>RMT idea:</strong> <strong>universality</strong>—limiting bulk shapes (Wigner semicircle, Marchenko–Pastur) and microscopic edge fluctuations (<strong>Tracy–Widom</strong> distribution, local eigenvalue spacing) that depend only on symmetry class and low-order moments.</li>
+<li><strong>DL object:</strong> Hessian, Jacobian and weight-matrix spectra across diverse architectures, initializations and nonlinearities.</li>
+<li><strong>Unexpected link:</strong> swap Gaussian weights for uniform or Rademacher weights, or change microscopic architectural details, and both the limiting bulk and edge statistics stay invariant—which is why RMT predictions transfer across models at all.</li>
+<li><strong>Where it breaks:</strong> heavy-tailed weights, structured low-rank updates after training, and finite-width <span class="math">\(O(L/n)\)</span> fluctuations break standard Gaussian-moment universality classes.</li>
+<li><strong>Status &amp; code:</strong> planned; reuses <code>code/examples/01</code>–<code>03</code>.</li>
+</ul>
 <h4>Post 6 — Signal vs. noise: spikes, BBP, and what the network learned</h4>
-<p><em>RMT idea:</em> <strong>spiked models &amp; the BBP phase transition</strong> (a low-rank perturbation
-pops outliers out of the bulk past a threshold).
-<em>DL object:</em> the few <strong>outlier</strong> eigenvalues of the Hessian / Gram matrices.
-<em>The unexpected link:</em> the number and structure of Hessian <strong>&quot;spikes&quot; mirrors the
-label structure</strong> — e.g. roughly one outlier cluster per class; class/cross-class
-geometry is legible in the spectrum. Signal (what's learned) literally separates from
-noise (the bulk) at a sharp threshold. (Papyan, <em>Traces of class/cross-class
-structure</em>; BBP.)</p>
-<h4>Post 7 (capstone / optional) — Where RMT breaks, and why that's interesting too</h4>
-<p><em>The honest chapter:</em> Gaussian-equivalence assumptions failing, finite-width
-corrections, correlated/structured weights after training, and the unresolved
-&quot;empirical Hessian ≠ clean Wishart&quot; puzzle. The frontier, not a footnote.</p>
-<hr />
-<h3>Dependency / reading order</h3>
 <ul>
-<li><strong>Post 1</strong> is the toolbox (free convolution, MP, semicircle) — write/publish first.</li>
-<li><strong>Posts 2–6</strong> are <em>independent</em> and can ship in any order; each re-introduces only
-the one RMT tool it needs (link back to Post 1 for depth).</li>
-<li><strong>Post 7</strong> is a capstone — write last.</li>
-<li>Recommended publish order by &quot;hook strength / shareability&quot;: <strong>3 (double descent)</strong>
-or <strong>2 (heavy tails predict accuracy)</strong> make the punchiest standalone second post.</li>
+<li><strong>RMT idea:</strong> <strong>spiked random-matrix models</strong> and the <strong>Baik–Ben Arous–Péché (BBP) phase transition</strong>—adding a low-rank perturbation of strength <span class="math">\(\theta\)</span> to a random noise bulk pops an outlier eigenvalue outside the bulk <em>if and only if</em> <span class="math">\(\theta\)</span> exceeds a sharp threshold <span class="math">\(\theta_c\)</span>.</li>
+<li><strong>DL object:</strong> the handful of large <strong>outlier eigenvalues</strong> sitting far above the near-zero bulk in trained Hessians and feature Gram matrices.</li>
+<li><strong>Unexpected link:</strong> the count and eigenvector geometry of Hessian &quot;spikes&quot; mirror the task's class and cross-class structure (e.g., roughly <span class="math">\(C\)</span> or <span class="math">\(C-1\)</span> top outliers in a <span class="math">\(C\)</span>-class classifier). Learned signal literally separates from random noise across a sharp spectral phase transition.</li>
+<li><strong>Where it breaks:</strong> real trained Hessians exhibit interacting multi-scale outlier blocks and edge-of-stability dynamics (<span class="math">\(\lambda_{\max}(H) \approx 2/\eta\)</span>) rather than isolated rank-<span class="math">\(k\)</span> perturbations on an i.i.d. Wigner bulk.</li>
+<li><strong>Status &amp; code:</strong> planned; companion simulation ready in <code>code/examples/06_spikes_bbp.py</code>.</li>
 </ul>
-<h3>Cross-cutting assets to build once, reuse everywhere</h3>
+<h4>Post 7 (capstone) — Where RMT breaks, and why that's interesting too</h4>
 <ul>
-<li>A small <strong><code>numpy/scipy</code> RMT toolkit</strong>: sample Wigner/Wishart, compute empirical
-spectral density, Marchenko–Pastur &amp; semicircle reference curves, a free-convolution
-(subordination fixed-point) routine. Reused in Posts 1, 3, 5, 6.</li>
-<li>A <strong>PyHessian</strong> harness (SLQ spectral density on a small net) — Posts 1, 5, 6.</li>
-<li>A consistent <strong>watercolor-styled spectral-density plot</strong> template (matplotlib →
-styled SVG) so every post's spectra look like one family.</li>
+<li><strong>The honest chapter:</strong> Gaussian-equivalence failures, finite-width <span class="math">\(1/n\)</span> and <span class="math">\(L/n\)</span> corrections (four-point vertices), non-perturbative <span class="math">\(O(1)\)</span> feature learning (<span class="math">\(\mu\)</span>P, CompleteP, DMFT), correlated weights after training, and the unresolved gap between empirical Hessians and clean Wishart models.</li>
+<li><strong>Bridge:</strong> connects the spectral series directly to <a href="deep-learning-theory-2026.html">Deep Learning Theory After Roberts, Yaida &amp; Hanin</a>, where non-perturbative feature dynamics, Central Flows and singular learning theory take over.</li>
 </ul>
-<h3>Series-wide resources (beyond Post 1's list)</h3>
+<h2 id="reading-order">Dependency &amp; reading order</h2>
+
 <ul>
-<li>Martin &amp; Mahoney, <em>Implicit Self-Regularization in Deep Neural Networks: Evidence
-from Random Matrix Theory</em> (HT-SR); <code>weightwatcher</code>:
-<a href="https://github.com/CalculatedContent/WeightWatcher">https://github.com/CalculatedContent/WeightWatcher</a></li>
-<li>Belkin, Hsu, Ma, Mandal, <em>Reconciling modern ML practice and the bias–variance
-trade-off</em> (double descent), PNAS 2019.</li>
-<li>Hastie, Montanari, Rosset, Tibshirani, <em>Surprises in High-Dimensional Ridgeless
-Least Squares Interpolation</em>. <a href="https://arxiv.org/abs/1903.08560">https://arxiv.org/abs/1903.08560</a></li>
-<li>Mei &amp; Montanari, <em>The generalization error of random features regression</em>.
-<a href="https://arxiv.org/abs/1908.05355">https://arxiv.org/abs/1908.05355</a></li>
-<li>Nakkiran et al., <em>Deep Double Descent</em>. <a href="https://arxiv.org/abs/1912.02292">https://arxiv.org/abs/1912.02292</a></li>
-<li>Maloney, Roberts, Sully, <em>A Solvable Model of Neural Scaling Laws</em>.
-<a href="https://arxiv.org/abs/2210.16859">https://arxiv.org/abs/2210.16859</a></li>
-<li>Bahri, Dyer, Kaplan, Lee, Sharma, <em>Explaining Neural Scaling Laws</em>, PNAS 2024.
-<a href="https://arxiv.org/abs/2102.06701">https://arxiv.org/abs/2102.06701</a></li>
-<li>Papyan, <em>Traces of Class/Cross-Class Structure Pervade Deep Learning Spectra</em>.
-<a href="https://arxiv.org/abs/2008.11865">https://arxiv.org/abs/2008.11865</a></li>
-<li>Pastur, <em>Appearance of Random Matrix Theory in Deep Learning</em> (survey).
-<a href="https://arxiv.org/abs/2102.06740">https://arxiv.org/abs/2102.06740</a></li>
+<li><strong>Start with Post 1</strong> (<a href="free-probability-deep-learning.html">Free Probability &amp; Deep Learning</a>) for the shared toolbox: Stieltjes transforms, <span class="math">\(R\)</span>- and <span class="math">\(S\)</span>-transforms, Marchenko–Pastur and Wigner semicircle laws.</li>
+<li><strong>Read Posts 2–6 in any order:</strong> each is designed to stand alone, re-introducing only the single spectral tool it needs while linking back to Post 1 for derivations.</li>
+<li><strong>Recommended entry points by hook:</strong> <strong>Post 3 (double descent as an MP edge)</strong> and <strong>Post 2 (heavy tails predicting accuracy)</strong> are the fastest standalone hooks into why spectral thinking matters for practice.</li>
+<li><strong>Close with Post 7</strong> (or pair the series with <a href="deep-learning-theory-2026.html">Deep Learning Theory After Roberts, Yaida &amp; Hanin</a>) to see exactly where static and perturbative random-matrix approximations give way to feature-learning mechanics.</li>
 </ul>
-<h3>Publishing mechanics</h3>
+<h2 id="toolkit">Companion <code>rmtdl</code> toolkit &amp; runnable examples</h2>
+
+<p>A lightweight NumPy/Matplotlib toolkit (<code>code/rmtdl/</code>) and six runnable scripts
+already live in this repository so every link in the series can be checked
+numerically on a laptop:</p>
 <ul>
-<li>Category for all: <code>[&quot;Research&quot;]</code> (consider adding a new <strong>&quot;Math / Theory&quot;</strong> section
-in <code>build.py</code>, or a dedicated <strong>&quot;RMT × Deep Learning&quot;</strong> section so the series groups
-together on the landing page).</li>
-<li>Each post links to the next/prev to read as a series.</li>
-<li>Keep slugs uniform: <code>rmt-&lt;topic&gt;</code> (e.g. <code>rmt-free-probability</code>, <code>rmt-heavy-tails</code>,
-<code>rmt-double-descent</code>, <code>rmt-scaling-laws</code>, <code>rmt-universality</code>, <code>rmt-spikes</code>).
-<em>(Post 1 currently lives at <code>free-probability-deep-learning</code> — rename to
-<code>rmt-free-probability</code> on publish for consistency.)</em></li>
+<li><strong><code>code/rmtdl/spectra.py</code></strong> — sample Wigner, Wishart and Haar-orthogonal ensembles; closed-form semicircle, Marchenko–Pastur and arcsine densities.</li>
+<li><strong><code>code/rmtdl/free.py</code></strong> — numerical free additive convolution (<span class="math">\(\boxplus\)</span>) via the subordination fixed-point iteration.</li>
+<li><strong><code>code/rmtdl/plotting.py</code></strong> — shared watercolor figure styling and export helper.</li>
+<li><strong><code>code/examples/01</code>–<code>06</code></strong> — self-contained scripts reproducing asymptotic freeness (<code>01</code>), Wishart <span class="math">\(\boxplus\)</span> Wigner Hessians (<code>02</code>), deep Jacobian dynamical isometry (<code>03</code>), heavy-tailed trained spectra (<code>04</code>), double descent at the MP edge (<code>05</code>), and the BBP spike threshold (<code>06</code>).</li>
 </ul>
+<p>For example, reproducing the BBP signal-detachment transition from Post 6 takes
+only a few lines with <code>rmtdl.spectra</code>:</p>
+<div class="code-cell"><pre class="highlight"><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">rmtdl</span><span class="w"> </span><span class="kn">import</span> <span class="n">spectra</span>
+
+<span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+<span class="n">n</span> <span class="o">=</span> <span class="mi">1500</span>
+<span class="n">v</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+<span class="n">v</span> <span class="o">/=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+<span class="n">noise</span> <span class="o">=</span> <span class="n">spectra</span><span class="o">.</span><span class="n">sample_wigner</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>  <span class="c1"># bulk on [-2, 2]</span>
+
+<span class="k">for</span> <span class="n">theta</span> <span class="ow">in</span> <span class="p">[</span><span class="mf">0.6</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.8</span><span class="p">]:</span>
+    <span class="n">top_eig</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eigvalsh</span><span class="p">(</span><span class="n">noise</span> <span class="o">+</span> <span class="n">theta</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">outer</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">v</span><span class="p">))[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">pred</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="k">if</span> <span class="n">theta</span> <span class="o">&lt;=</span> <span class="mf">1.0</span> <span class="k">else</span> <span class="n">theta</span> <span class="o">+</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">theta</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;theta=</span><span class="si">{</span><span class="n">theta</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> | empirical=</span><span class="si">{</span><span class="n">top_eig</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> | BBP prediction=</span><span class="si">{</span><span class="n">pred</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</code></pre></div><p>To run the full set of companion scripts locally from the repository root:</p>
+<div class="code-cell"><pre class="highlight"><code><span class="nb">cd</span><span class="w"> </span>code<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="k">for</span><span class="w"> </span>f<span class="w"> </span><span class="k">in</span><span class="w"> </span>examples/*.py<span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>python3<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$f</span><span class="s2">&quot;</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
+</code></pre></div><h2 id="references">Series-wide references</h2>
+
+<p>Core papers across Posts 2–7 (Post 1 carries the dedicated free-probability and
+dynamical-isometry reading list):</p>
+<ul>
+<li>Martin &amp; Mahoney, <a href="https://arxiv.org/abs/1810.01075">Implicit Self-Regularization in Deep Neural Networks: Evidence from Random Matrix Theory</a>, <em>JMLR</em> 22 (2021) · <a href="https://github.com/CalculatedContent/WeightWatcher"><code>WeightWatcher</code> tool</a>.</li>
+<li>Belkin, Hsu, Ma &amp; Mandal, <a href="https://arxiv.org/abs/1812.11118">Reconciling modern machine-learning practice and the classical bias–variance trade-off</a>, <em>PNAS</em> 116 (2019).</li>
+<li>Hastie, Montanari, Rosset &amp; Tibshirani, <a href="https://arxiv.org/abs/1903.08560">Surprises in High-Dimensional Ridgeless Least Squares Interpolation</a>, <em>Annals of Statistics</em> (2022; preprint 2019).</li>
+<li>Mei &amp; Montanari, <a href="https://arxiv.org/abs/1908.05355">The Generalization Error of Random Features Regression: Precise Asymptotics and the Double Descent Curve</a>, <em>CPAM</em> (2022; preprint 2019).</li>
+<li>Nakkiran et al., <a href="https://arxiv.org/abs/1912.02292">Deep Double Descent: Where Bigger Models and More Data Hurt</a>, <em>ICLR</em> 2020.</li>
+<li>Maloney, Roberts &amp; Sully, <a href="https://arxiv.org/abs/2210.16859">A Solvable Model of Neural Scaling Laws</a> (2022).</li>
+<li>Bahri, Dyer, Kaplan, Lee &amp; Sharma, <a href="https://arxiv.org/abs/2102.06701">Explaining Neural Scaling Laws</a>, <em>PNAS</em> 121 (2024; preprint 2021).</li>
+<li>Papyan, <a href="https://arxiv.org/abs/2008.11865">Traces of Class/Cross-Class Structure Pervade Deep Learning Spectra</a>, <em>JMLR</em> 21 (2020).</li>
+<li>Pastur, <a href="https://arxiv.org/abs/2102.06740">On Random Matrices Arising in Deep Neural Networks: Gaussian Case</a> (survey, 2021).</li>
+</ul>
+<p>Related on this blog: start the series with
+<a href="free-probability-deep-learning.html">Free Probability &amp; Deep Learning (draft)</a>,
+or read <a href="deep-learning-theory-2026.html">Deep Learning Theory After Roberts, Yaida &amp; Hanin</a>
+for how finite-width perturbations, feature-learning limits and edge-of-stability
+optimization extend beyond pure RMT.</p>
 </div></div>
 </article>
 </main>
-<footer class="post-foot">Series roadmap (work in progress) · built 2026-10-04</footer>
+<footer class="post-foot">Series roadmap (work in progress) · updated 11 December 2026 · built 2026-12-16</footer>
 
 </body></html>

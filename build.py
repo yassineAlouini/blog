@@ -93,11 +93,12 @@ MD_POSTS = [
     dict(slug="rmt-deep-learning-series",
          category="Research",
          title="Random Matrices Meet Deep Learning — series roadmap",
-         subtitle="The plan for a multi-post series on the unexpected links between "
-                  "random matrix theory and deep learning.",
+         subtitle="The seven-post roadmap for the unexpected links between "
+                  "random matrix theory and deep learning, with runnable companion code.",
+         updated_on="2026-12-11",
          tags=["WIP", "Random Matrix Theory", "Deep Learning Theory", "Series"],
          src="_static/rmt-deep-learning-series.md",
-         foot='Series roadmap (work in progress) · '),
+         foot='Series roadmap (work in progress) · updated 11 December 2026 · '),
     dict(slug="free-probability-deep-learning",
          category="Research",
          title="Free Probability & Deep Learning (draft)",
