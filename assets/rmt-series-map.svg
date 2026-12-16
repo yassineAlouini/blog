@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 476" role="img" aria-labelledby="title desc">
+<title id="title">Random Matrices Meet Deep Learning — Series Dependency Map</title>
+<desc id="desc">Post 1 introduces the free probability and random matrix toolbox (R-transform, S-transform, Marchenko-Pastur, and Wigner semicircle). Five independent phenomenon posts branch directly from Post 1: Post 2 Heavy Tails, Post 3 Double Descent, Post 4 Scaling Laws, Post 5 Universality, and Post 6 Spikes and BBP. All five converge into Post 7, the capstone on where RMT assumptions break down.</desc>
+<defs>
+  <marker id="rmt-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+    <path d="M0 1 L9 5 L0 9 Z" fill="#193653"/>
+  </marker>
+  <marker id="rmt-arr-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+    <path d="M0 1 L9 5 L0 9 Z" fill="#526276"/>
+  </marker>
+</defs>
+<rect width="760" height="476" fill="#ffffff"/>
+
+<!-- Orthogonal Fan-Out Bus from Post 1 (y=92) to Posts 2-6 -->
+<path d="M380 92 V120" fill="none" stroke="#193653" stroke-width="1.8"/>
+<path d="M128 142 V128 Q128 120 136 120 H624 Q632 120 632 128 V142" fill="none" stroke="#193653" stroke-width="1.6"/>
+<path d="M128 128 V142" fill="none" stroke="#193653" stroke-width="1.6" marker-end="url(#rmt-arr)"/>
+<path d="M380 120 V142" fill="none" stroke="#193653" stroke-width="1.6" marker-end="url(#rmt-arr)"/>
+<path d="M632 128 V142" fill="none" stroke="#193653" stroke-width="1.6" marker-end="url(#rmt-arr)"/>
+<!-- Unobstructed vertical gutter rails straight into Posts 5 & 6 -->
+<path d="M254 120 V258" fill="none" stroke="#193653" stroke-width="1.6" marker-end="url(#rmt-arr)"/>
+<path d="M506 120 V258" fill="none" stroke="#193653" stroke-width="1.6" marker-end="url(#rmt-arr)"/>
+
+<!-- Orthogonal Merge Bus from Posts 2-6 into Post 7 (y=396) -->
+<!-- Unobstructed outer & center drops from Tier 2a -->
+<path d="M54 226 V362 Q54 370 62 370 H698 Q706 370 706 362 V226" fill="none" stroke="#526276" stroke-width="1.5"/>
+<path d="M380 226 V392" fill="none" stroke="#526276" stroke-width="1.5" marker-end="url(#rmt-arr-muted)"/>
+<!-- Drops from Tier 2b (Posts 5 & 6) into merge rail at y=370 -->
+<path d="M220 342 V370" fill="none" stroke="#526276" stroke-width="1.5"/>
+<path d="M540 342 V370" fill="none" stroke="#526276" stroke-width="1.5"/>
+
+<!-- Tier 1: Post 1 Foundation Toolbox -->
+<g data-node="true" data-x="80" data-y="18" data-w="600" data-h="74">
+  <rect x="80" y="18" width="600" height="74" fill="#f6efdf" stroke="#193653" stroke-width="1.8"/>
+  <text x="380" y="45" font-family="Georgia,serif" font-size="16" font-weight="bold" fill="#193653" text-anchor="middle">Post 1 · Free Probability &amp; Spectral Toolbox (draft ready)</text>
+  <text x="380" y="70" font-family="Georgia,serif" font-size="13" fill="#526276" text-anchor="middle">R-transform (Hessian), S-transform (Jacobian), Marchenko–Pastur &amp; semicircle</text>
+</g>
+
+<!-- Tier 2a: Posts 2, 3, 4 -->
+<g data-node="true" data-x="20" data-y="146" data-w="216" data-h="80">
+  <rect x="20" y="146" width="216" height="80" fill="#ffffff" stroke="#193653" stroke-width="1.5"/>
+  <text x="128" y="172" font-family="Georgia,serif" font-size="14" font-weight="bold" fill="#193653" text-anchor="middle">Post 2 · Heavy Tails</text>
+  <text x="128" y="194" font-family="Georgia,serif" font-size="12" fill="#243447" text-anchor="middle">Power-law weight spectra</text>
+  <text x="128" y="213" font-family="Courier New,monospace" font-size="12" fill="#9a6a17" text-anchor="middle">HT-SR · 5+1 phases</text>
+</g>
+
+<g data-node="true" data-x="272" data-y="146" data-w="216" data-h="80">
+  <rect x="272" y="146" width="216" height="80" fill="#ffffff" stroke="#193653" stroke-width="1.5"/>
+  <text x="380" y="172" font-family="Georgia,serif" font-size="14" font-weight="bold" fill="#193653" text-anchor="middle">Post 3 · Double Descent</text>
+  <text x="380" y="194" font-family="Georgia,serif" font-size="12" fill="#243447" text-anchor="middle">Marchenko–Pastur edge</text>
+  <text x="380" y="213" font-family="Courier New,monospace" font-size="12" fill="#9a6a17" text-anchor="middle">lambda_min -&gt; 0 at n=p</text>
+</g>
+
+<g data-node="true" data-x="524" data-y="146" data-w="216" data-h="80">
+  <rect x="524" y="146" width="216" height="80" fill="#ffffff" stroke="#193653" stroke-width="1.5"/>
+  <text x="632" y="172" font-family="Georgia,serif" font-size="14" font-weight="bold" fill="#193653" text-anchor="middle">Post 4 · Scaling Laws</text>
+  <text x="632" y="194" font-family="Georgia,serif" font-size="12" fill="#243447" text-anchor="middle">Power-law data covariance</text>
+  <text x="632" y="213" font-family="Courier New,monospace" font-size="12" fill="#9a6a17" text-anchor="middle">Loss ~ C^(-alpha)</text>
+</g>
+
+<!-- Tier 2b: Posts 5, 6 -->
+<g data-node="true" data-x="88" data-y="262" data-w="264" data-h="80">
+  <rect x="88" y="262" width="264" height="80" fill="#ffffff" stroke="#193653" stroke-width="1.5"/>
+  <text x="220" y="288" font-family="Georgia,serif" font-size="14" font-weight="bold" fill="#193653" text-anchor="middle">Post 5 · Spectral Universality</text>
+  <text x="220" y="310" font-family="Georgia,serif" font-size="12" fill="#243447" text-anchor="middle">Bulk &amp; edge ignore micro-details</text>
+  <text x="220" y="329" font-family="Courier New,monospace" font-size="12" fill="#9a6a17" text-anchor="middle">Wigner · Tracy–Widom</text>
+</g>
+
+<g data-node="true" data-x="408" data-y="262" data-w="264" data-h="80">
+  <rect x="408" y="262" width="264" height="80" fill="#ffffff" stroke="#193653" stroke-width="1.5"/>
+  <text x="540" y="288" font-family="Georgia,serif" font-size="14" font-weight="bold" fill="#193653" text-anchor="middle">Post 6 · Spikes &amp; BBP</text>
+  <text x="540" y="310" font-family="Georgia,serif" font-size="12" fill="#243447" text-anchor="middle">Outliers separate learned signal</text>
+  <text x="540" y="329" font-family="Courier New,monospace" font-size="12" fill="#9a6a17" text-anchor="middle">BBP threshold · class spikes</text>
+</g>
+
+<!-- Tier 3: Post 7 Capstone -->
+<g data-node="true" data-x="80" data-y="396" data-w="600" data-h="64">
+  <rect x="80" y="396" width="600" height="64" fill="#f1f4f7" stroke="#526276" stroke-width="1.6"/>
+  <text x="380" y="422" font-family="Georgia,serif" font-size="15" font-weight="bold" fill="#193653" text-anchor="middle">Post 7 (Capstone) · Where RMT Breaks Down</text>
+  <text x="380" y="445" font-family="Georgia,serif" font-size="13" fill="#526276" text-anchor="middle">Finite-width 1/n, feature learning &amp; non-Wishart empirical Hessians</text>
+</g>
+</svg>
