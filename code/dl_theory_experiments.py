@@ -25,10 +25,10 @@ DEFAULT_JSON = ROOT / "code" / "outputs" / "dl_theory_experiments.json"
 PALETTE = {
     "paper": "#ffffff",
     "cream": "#f6efdf",
-    "grid": "#e3dfd3",
+    "grid": "#d8e0e8",
     "navy": "#193653",
     "steel": "#234f78",
-    "ochre": "#9a6a17",
+    "ochre": "#745020",
     "brick": "#8f3428",
     "slate": "#526276",
     "muted": "#6e7a86",
@@ -384,25 +384,25 @@ def svg_axes(x0: float, y0: float, pw: float, ph: float, title: str, xlabel: str
     out = []
     # Panel heading
     out.append(
-        f'<text x="{x0 + pw/2:.1f}" y="{y0 - 12:.1f}" font-family="Georgia,serif" font-size="14" '
+        f'<text x="{x0 + pw/2:.1f}" y="{y0 - 16:.1f}" font-family="Times New Roman,Liberation Serif,serif" font-size="17" '
         f'font-weight="bold" fill="{PALETTE["navy"]}" text-anchor="middle">{html.escape(title)}</text>'
     )
     # Horizontal grid + Y ticks
-    for i, yv in enumerate(yticks):
-        frac = i / max(1, len(yticks) - 1)
+    for yv in yticks:
+        frac = (yv - yticks[0]) / (yticks[-1] - yticks[0])
         py = y0 + ph - frac * ph
         out.append(f'<line x1="{x0:.1f}" y1="{py:.1f}" x2="{x0+pw:.1f}" y2="{py:.1f}" stroke="{PALETTE["grid"]}" stroke-width="1"/>')
         out.append(
-            f'<text x="{x0 - 8:.1f}" y="{py + 4:.1f}" font-family="Courier New,monospace" font-size="12" '
+            f'<text x="{x0 - 8:.1f}" y="{py + 4:.1f}" font-family="Courier New,Liberation Mono,monospace" font-size="13" '
             f'fill="{PALETTE["slate"]}" text-anchor="end">{html.escape(yfmt(yv))}</text>'
         )
     # Vertical grid + X ticks
-    for i, xv in enumerate(xticks):
-        frac = i / max(1, len(xticks) - 1)
+    for xv in xticks:
+        frac = (xv - xticks[0]) / (xticks[-1] - xticks[0])
         px = x0 + frac * pw
         out.append(f'<line x1="{px:.1f}" y1="{y0:.1f}" x2="{px:.1f}" y2="{y0+ph:.1f}" stroke="{PALETTE["grid"]}" stroke-width="1"/>')
         out.append(
-            f'<text x="{px:.1f}" y="{y0 + ph + 18:.1f}" font-family="Courier New,monospace" font-size="12" '
+            f'<text x="{px:.1f}" y="{y0 + ph + 24:.1f}" font-family="Courier New,Liberation Mono,monospace" font-size="13" '
             f'fill="{PALETTE["slate"]}" text-anchor="middle">{html.escape(xfmt(xv))}</text>'
         )
     # Axes frame
@@ -411,13 +411,14 @@ def svg_axes(x0: float, y0: float, pw: float, ph: float, title: str, xlabel: str
     )
     # X label (strictly separated below ticks)
     out.append(
-        f'<text x="{x0 + pw/2:.1f}" y="{y0 + ph + 44:.1f}" font-family="Georgia,serif" font-size="13" '
+        f'<text x="{x0 + pw/2:.1f}" y="{y0 + ph + 48:.1f}" font-family="Times New Roman,Liberation Serif,serif" font-size="15" '
         f'fill="{PALETTE["navy"]}" text-anchor="middle">{html.escape(xlabel)}</text>'
     )
-    # Rotated Y label
+    # Leave room for the first panel’s margin and the second panel’s signed ticks.
+    label_x = max(18, x0 - 48)
     out.append(
-        f'<text x="{x0 - 44:.1f}" y="{y0 + ph/2:.1f}" font-family="Georgia,serif" font-size="13" '
-        f'fill="{PALETTE["navy"]}" text-anchor="middle" transform="rotate(-90 {x0-44:.1f} {y0+ph/2:.1f})">{html.escape(ylabel)}</text>'
+        f'<text x="{label_x:.1f}" y="{y0 + ph/2:.1f}" font-family="Times New Roman,Liberation Serif,serif" font-size="15" '
+        f'fill="{PALETTE["navy"]}" text-anchor="middle" transform="rotate(-90 {label_x:.1f} {y0+ph/2:.1f})">{html.escape(ylabel)}</text>'
     )
     return out
 
@@ -441,7 +442,7 @@ def render_fig1_four_point_collapse(data: dict):
     )
     # Left panel: x0=62..330, y0=46..292
     x0, y0, pw, ph = 62, 46, 268, 246
-    out += svg_axes(x0, y0, pw, ph, "A. Unscaled vs. layer depth l", "Layer depth l", "V^(l) / K^2",
+    out += svg_axes(x0, y0, pw, ph, "A. By layer", "Layer ℓ", "Normalized vertex vℓ",
                     [1, 8, 16, 24], [0.0, 2.0, 4.0], lambda v: str(int(v)), lambda v: f"{v:.1f}")
     for wi, n in enumerate(e2["widths"]):
         s = e2["series"][str(n)]
@@ -454,10 +455,10 @@ def render_fig1_four_point_collapse(data: dict):
             pts.append((px, py))
         out.append(f'<path d="{poly_path(pts)}" fill="none" stroke="{colors[wi]}" stroke-width="2.2"/>')
 
-    # Right panel: x2=404..668, right margin 92px for clean legend
+    # Right panel: x2=404..666, right margin for the legend
     x2, pw2 = 404, 262
     r_max = 0.36
-    out += svg_axes(x2, y0, pw2, ph, "B. Collapse vs. aspect ratio r = (l-1)/n", "Aspect ratio r = (l - 1) / n", "V^(l) / K^2",
+    out += svg_axes(x2, y0, pw2, ph, "B. By relative depth", "Relative depth r = (ℓ − 1) / n", "Normalized vertex vℓ",
                     [0.0, 0.12, 0.24, 0.36], [0.0, 2.0, 4.0], lambda v: f"{v:.2f}", lambda v: f"{v:.1f}")
     # Leading-order line y = 5r
     p0 = (x2, y0 + ph)
@@ -479,10 +480,10 @@ def render_fig1_four_point_collapse(data: dict):
     for wi, n in enumerate(e2["widths"]):
         ly = y0 + 22 + wi * 22
         out.append(f'<line x1="678" y1="{ly-4}" x2="696" y2="{ly-4}" stroke="{colors[wi]}" stroke-width="2.4"/>')
-        out.append(f'<text x="702" y="{ly}" font-family="Courier New,monospace" font-size="12" fill="{colors[wi]}">n={n}</text>')
+        out.append(f'<text x="702" y="{ly}" font-family="Courier New,Liberation Mono,monospace" font-size="13" fill="{colors[wi]}">n={n}</text>')
     ly_t = y0 + 22 + len(e2["widths"]) * 22 + 8
     out.append(f'<line x1="678" y1="{ly_t-4}" x2="696" y2="{ly_t-4}" stroke="{PALETTE["navy"]}" stroke-width="1.8" stroke-dasharray="5 3"/>')
-    out.append(f'<text x="702" y="{ly_t}" font-family="Courier New,monospace" font-size="12" fill="{PALETTE["navy"]}">5r</text>')
+    out.append(f'<text x="702" y="{ly_t}" font-family="Courier New,Liberation Mono,monospace" font-size="13" fill="{PALETTE["navy"]}">5r</text>')
 
     out.append("</svg>")
     (ASSETS / "dlt-four-point-collapse.svg").write_text("\n".join(out) + "\n")
@@ -491,25 +492,25 @@ def render_fig1_four_point_collapse(data: dict):
 def render_fig2_completep_transfer(data: dict):
     e3 = data["exp3"]
     W, H = 760, 360
-    colors = [PALETTE["slate"], PALETTE["steel"], PALETTE["ochre"], PALETTE["navy"]]
+    colors = [PALETTE["brick"], PALETTE["steel"], PALETTE["ochre"], PALETTE["navy"]]
     lrs = e3["log2_lrs"]
     x_min, x_max = lrs[0], lrs[-1]
     out = svg_open(
         W, H,
         "Zero-shot learning-rate transfer: Standard Parameterization versus CompleteP",
-        "Left panel shows validation MSE versus log2 learning rate for Pre-LN ResNets under standard parameterization across four scales from n=64 L=4 to n=384 L=24, where optimal learning rates drift leftward by 128x and the deepest model diverges. Right panel shows muP plus CompleteP 1/L residual scaling aligning deep scales on log2 learning rate -4 with roughly fourfold lower loss."
+        "Left panel shows validation MSE versus log2 learning rate for Pre-LN ResNets under standard parameterization across four scales from n=64 L=4 to n=384 L=24, where the deepest model has no point below the plot cutoff. Right panel shows muP plus CompleteP 1/L residual scaling aligning deep scales on log2 learning rate -4 for the three largest models."
     )
 
     def draw_panel(x0, pw, mode_key, heading, draw_legend):
         y0, ph = 46, 246
-        res = svg_axes(x0, y0, pw, ph, heading, "Base learning rate log2(eta)", "Val MSE",
-                       [-15, -11, -7, -2], [0.0, 1.0, 2.0], lambda v: str(int(v)), lambda v: f"{v:.1f}")
+        res = svg_axes(x0, y0, pw, ph, heading, "Base learning rate, log₂ η", "Validation MSE",
+                       [-15, -11, -7, -4, -2], [0.0, 1.0, 2.0], lambda v: str(int(v)), lambda v: f"{v:.1f}")
         mx = lambda x: x0 + ((x - x_min) / (x_max - x_min)) * pw
         my = lambda y: y0 + ph - max(0.0, min(1.0, y / 2.0)) * ph
 
         if mode_key == "completep":
             px_opt = mx(-4.0)
-            res.append(f'<rect x="{px_opt - 11:.1f}" y="{y0}" width="22" height="{ph}" fill="{PALETTE["cream"]}"/>')
+            res.append(f'<rect x="{px_opt - 11:.1f}" y="{y0}" width="22" height="{ph}" fill="{PALETTE["cream"]}" fill-opacity="0.65"/>')
             res.append(f'<line x1="{px_opt:.1f}" y1="{y0}" x2="{px_opt:.1f}" y2="{y0+ph}" stroke="{PALETTE["ochre"]}" stroke-width="1.5" stroke-dasharray="5 4"/>')
 
         for si, sc in enumerate(e3["scales"]):
@@ -531,16 +532,17 @@ def render_fig2_completep_transfer(data: dict):
                 res.append(f'<circle cx="{mx(lrs[best_i]):.1f}" cy="{my(best_v):.1f}" r="4.2" fill="{colors[si]}"/>')
 
         if draw_legend:
-            short = ["64, L4", "128, L8", "256, L16", "384, L24"]
+            short = ["64, 4", "128, 8", "256, 16", "384, 24"]
+            res.append(f'<text x="694" y="{y0+12}" font-family="Courier New,Liberation Mono,monospace" font-size="13" font-weight="bold" fill="{PALETTE["navy"]}">n, L</text>')
             for si, lbl in enumerate(short):
-                ly = y0 + 22 + si * 22
+                ly = y0 + 36 + si * 22
                 res.append(f'<line x1="674" y1="{ly-4}" x2="690" y2="{ly-4}" stroke="{colors[si]}" stroke-width="2.5"/>')
-                res.append(f'<text x="695" y="{ly}" font-family="Courier New,monospace" font-size="12" fill="{colors[si]}">{lbl}</text>')
-            res.append(f'<text x="674" y="{y0 + 126}" font-family="Courier New,monospace" font-size="12" font-weight="bold" fill="{PALETTE["ochre"]}">opt: -4</text>')
+                res.append(f'<text x="695" y="{ly}" font-family="Courier New,Liberation Mono,monospace" font-size="13" fill="{colors[si]}">{lbl}</text>')
+            res.append(f'<text x="674" y="{y0 + 126}" font-family="Courier New,Liberation Mono,monospace" font-size="13" font-weight="bold" fill="{PALETTE["ochre"]}">η = 2⁻⁴</text>')
         return res
 
-    out += draw_panel(62, 268, "sp", "A. Standard Param (LR drifts left)", False)
-    out += draw_panel(402, 260, "completep", "B. muP + CompleteP (1/L aligned)", True)
+    out += draw_panel(62, 268, "sp", "A. Standard scaling", False)
+    out += draw_panel(402, 260, "completep", "B. μP + CompleteP", True)
     out.append("</svg>")
     (ASSETS / "dlt-completep-transfer.svg").write_text("\n".join(out) + "\n")
 
@@ -551,38 +553,38 @@ def render_fig3_eos_muon(data: dict):
     out = svg_open(
         W, H,
         "Edge of Stability sharpness trajectories and Muon versus AdamW comparison",
-        "Left panel plots exact top Hessian eigenvalue lambda_max(H) during full-batch gradient descent on a 3-layer tanh MLP for learning rates 0.14 (threshold 14.3) and 0.22 (threshold 9.1), showing progressive sharpening and oscillation near 2/eta. Right panel plots log10 MSE on anisotropic power-law data showing 5-step Newton-Schulz Muon outperforming AdamW and SGD with momentum."
+        "Left panel plots estimated sharpness during full-batch gradient descent on a 3-layer tanh MLP for learning rates 0.14 (threshold 14.3) and 0.22 (threshold 9.1), showing progressive sharpening and oscillation near 2/eta. Right panel plots log10 MSE on anisotropic power-law data showing 5-step Newton-Schulz Muon outperforming AdamW and SGD with momentum."
     )
     y0, ph = 46, 246
-    # Left panel: Real EoS
+    # Full-batch gradient descent
     x0, pw1 = 62, 268
-    out += svg_axes(x0, y0, pw1, ph, "A. Real PyTorch Hessian EoS", "GD training step t", "Top eigenvalue lambda_max(H)",
-                    [0, 85, 170, 256], [0, 14, 28], lambda v: str(int(v)), lambda v: str(int(v)))
+    out += svg_axes(x0, y0, pw1, ph, "A. Edge of stability", "Gradient descent step", "Estimated sharpness",
+                    [0, 80, 160, 260], [0, 14, 28], lambda v: str(int(v)), lambda v: str(int(v)))
     for key, col in (("eos_low_lr", PALETTE["navy"]), ("eos_high_lr", PALETTE["ochre"])):
         o = e4[key]
         py_c = y0 + ph - min(1.0, o["ceil"] / 28.0) * ph
         out.append(f'<line x1="{x0}" y1="{py_c:.1f}" x2="{x0+pw1}" y2="{py_c:.1f}" stroke="{col}" stroke-width="1.4" stroke-dasharray="5 4"/>')
         pts = [(x0 + (t / 260.0) * pw1, y0 + ph - min(1.0, s / 28.0) * ph) for t, s in zip(o["steps"], o["sharpness"])]
         out.append(f'<path d="{poly_path(pts)}" fill="none" stroke="{col}" stroke-width="2.1"/>')
-    out.append(f'<text x="{x0 + 8}" y="{y0 + 18}" font-family="Courier New,monospace" font-size="12" fill="{PALETTE["navy"]}">eta=0.14 (2/eta=14.3)</text>')
-    out.append(f'<text x="{x0 + 8}" y="{y0 + 36}" font-family="Courier New,monospace" font-size="12" fill="{PALETTE["ochre"]}">eta=0.22 (2/eta=9.1)</text>')
+    out.append(f'<text x="{x0 + 8}" y="{y0 + 20}" font-family="Courier New,Liberation Mono,monospace" font-size="13" fill="{PALETTE["navy"]}">η=0.14 · 2/η=14.3</text>')
+    out.append(f'<text x="{x0 + 8}" y="{y0 + 40}" font-family="Courier New,Liberation Mono,monospace" font-size="13" fill="{PALETTE["ochre"]}">η=0.22 · 2/η=9.1</text>')
 
     # Right panel: Muon vs AdamW vs SGD
     x2, pw2 = 406, 258
     ly_min, ly_max = -1.8, 0.2
-    out += svg_axes(x2, y0, pw2, ph, "B. Spectral Muon vs. AdamW & SGD", "Optimization step t", "log10(MSE loss)",
+    out += svg_axes(x2, y0, pw2, ph, "B. Regression loss", "Optimizer step", "log₁₀ MSE",
                     [0, 40, 80, 117], [-1.8, -0.8, 0.2], lambda v: str(int(v)), lambda v: f"{v:.1f}")
     mx2 = lambda t: x2 + (t / 117.0) * pw2
     my2 = lambda l: y0 + ph - ((max(ly_min, min(ly_max, math.log10(max(1e-4, l)))) - ly_min) / (ly_max - ly_min)) * ph
 
     for arr, col, lbl, dy in (
-        (e4["opt_sgd"], PALETTE["muted"], "SGD+Mom", 0),
-        (e4["opt_adamw"], PALETTE["steel"], "AdamW", -4),
+        (e4["opt_sgd"], PALETTE["slate"], "SGD + mom.", 0),
+        (e4["opt_adamw"], PALETTE["ochre"], "AdamW", -4),
         (e4["opt_muon"], PALETTE["navy"], "Muon", 12),
     ):
         pts = [(mx2(t), my2(l)) for t, l in zip(e4["opt_steps"], arr)]
         out.append(f'<path d="{poly_path(pts)}" fill="none" stroke="{col}" stroke-width="2.4"/>')
-        out.append(f'<text x="{x2 + pw2 + 8}" y="{pts[-1][1] + 4 + dy:.1f}" font-family="Courier New,monospace" font-size="12" font-weight="bold" fill="{col}">{lbl}</text>')
+        out.append(f'<text x="{x2 + pw2 + 8}" y="{pts[-1][1] + 4 + dy:.1f}" font-family="Courier New,Liberation Mono,monospace" font-size="13" font-weight="bold" fill="{col}">{lbl}</text>')
 
     out.append("</svg>")
     (ASSETS / "dlt-eos-muon.svg").write_text("\n".join(out) + "\n")
@@ -599,10 +601,10 @@ def render_fig4_compositional_vs_ntk(data: dict):
     x0, y0, pw, ph = 66, 46, 488, 230
     out += svg_axes(
         x0, y0, pw, ph,
-        "Compositional task (d = 24): feature learning vs. frozen NTK",
-        "Training sample size P (log2 scale)", "Test MSE",
-        [6, 7, 8, 9, 10, 11], [0.0, 0.5, 1.0, 1.5],
-        lambda v: str(int(2 ** v)), lambda v: f"{v:.1f}"
+        "Learning products of Boolean inputs (24 dimensions)",
+        "Training examples P (log₂ scale)", "Test MSE",
+        [6, 7, 8, 9, 10, 11], [0.0, 0.5, 1.0, 1.5, 1.75],
+        lambda v: str(int(2 ** v)), lambda v: f"{v:g}"
     )
     lps = [math.log2(p) for p in e5["sample_sizes"]]
     mx = lambda lp: x0 + ((lp - 6.0) / 5.0) * pw
@@ -611,19 +613,24 @@ def render_fig4_compositional_vs_ntk(data: dict):
     for arr, col, lbl, dy in (
         (e5["err_ntk"], PALETTE["brick"], "Frozen NTK", 0),
         (e5["err_shallow"], PALETTE["ochre"], "Shallow MLP", -8),
-        (e5["err_deep"], PALETTE["navy"], "Deep 4-layer", 12),
+        (e5["err_deep"], PALETTE["navy"], "4-layer MLP", 12),
     ):
         pts = [(mx(lp), my(v)) for lp, v in zip(lps, arr)]
         out.append(f'<path d="{poly_path(pts)}" fill="none" stroke="{col}" stroke-width="2.5"/>')
         for px, py in pts:
             out.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.0" fill="{col}"/>')
-        out.append(f'<text x="{x0 + pw + 10}" y="{pts[-1][1] + 4 + dy:.1f}" font-family="Courier New,monospace" font-size="12" font-weight="bold" fill="{col}">{lbl}</text>')
+        out.append(f'<text x="{x0 + pw + 22}" y="{pts[-1][1] + 4 + dy:.1f}" font-family="Courier New,Liberation Mono,monospace" font-size="13" font-weight="bold" fill="{col}">{lbl}</text>')
 
-    # 19.6x callout bracket at P=2048
-    px_end = mx(11) - 14
-    y_ntk, y_deep = my(e5["err_ntk"][-1]), my(e5["err_deep"][-1])
-    out.append(f'<line x1="{px_end:.1f}" y1="{y_ntk:.1f}" x2="{px_end:.1f}" y2="{y_deep:.1f}" stroke="{PALETTE["navy"]}" stroke-width="1.5" stroke-dasharray="3 3"/>')
-    out.append(f'<text x="{px_end - 8:.1f}" y="{(y_ntk + y_deep)/2 + 4:.1f}" font-family="Courier New,monospace" font-size="12" font-weight="bold" fill="{PALETTE["navy"]}" text-anchor="end">19.6x lower MSE</text>')
+    # Keep the endpoint comparison clear of the curves and their labels.
+    if e5["err_deep"][-1] > 0:
+        ratio = e5["err_ntk"][-1] / e5["err_deep"][-1]
+        out.append(
+            f'<text x="612" y="106" text-anchor="middle" fill="{PALETTE["navy"]}" '
+            f'font-family="Times New Roman,Liberation Serif,serif" font-size="15">'
+            f'<tspan x="612">At P = 2048</tspan>'
+            f'<tspan x="612" dy="20">NTK / 4-layer</tspan>'
+            f'<tspan x="612" dy="21" font-size="17" font-weight="bold">{ratio:.1f}×</tspan></text>'
+        )
 
     out.append("</svg>")
     (ASSETS / "dlt-compositional-vs-ntk.svg").write_text("\n".join(out) + "\n")
@@ -635,29 +642,26 @@ def render_fig5_grokking_llc(data: dict):
     out = svg_open(
         W, H,
         "Modular addition grokking with empirical SGLD Local Learning Coefficient and spectral rank",
-        "Left panel shows train and test accuracy on modular addition mod 59 across 1800 AdamW steps: train accuracy reaches 100 percent by step 120 while test accuracy groks from 45 percent to 99.7 percent. Right panel shows the SGLD Local Learning Coefficient peaking at 102.4 during memorization and collapsing 12x to 8.5 during generalization while effective spectral rank falls from 59.0 to 33.0."
+        "Left panel shows train and test accuracy on modular addition mod 59 across 1800 AdamW steps: train accuracy reaches 100 percent by step 120 while test accuracy rises from 45 percent to 99.7 percent. Right panel shows the SGLD Local Learning Coefficient at 102.4 at step 120 and falling twelvefold to 8.5 during generalization while effective spectral rank falls from 59.0 to 33.0."
     )
     y0, ph = 46, 246
     # Left panel: Train vs Test accuracy
     x0, pw1 = 62, 268
-    out += svg_axes(x0, y0, pw1, ph, "A. Grokking on (a + b) mod 59", "AdamW step t", "Accuracy",
+    out += svg_axes(x0, y0, pw1, ph, "A. Addition modulo 59", "AdamW step", "Accuracy",
                     [0, 600, 1200, 1800], [0.0, 0.5, 1.0], lambda v: str(int(v)), lambda v: f"{int(v*100)}%")
     mx1 = lambda t: x0 + (t / 1800.0) * pw1
     my1 = lambda a: y0 + ph - a * ph
-    # Shaded grokking transition window
-    out.append(f'<rect x="{mx1(120):.1f}" y="{y0}" width="{mx1(720)-mx1(120):.1f}" height="{ph}" fill="{PALETTE["cream"]}"/>')
-
     for arr, col, lbl, ly in (
-        (e6["train_acc"], PALETTE["slate"], "Train acc", y0 + ph - 36),
-        (e6["test_acc"], PALETTE["navy"], "Test acc (grok)", y0 + ph - 16),
+        (e6["train_acc"], PALETTE["ochre"], "Training", y0 + ph - 36),
+        (e6["test_acc"], PALETTE["navy"], "Test", y0 + ph - 16),
     ):
         pts = [(mx1(t), my1(a)) for t, a in zip(e6["steps"], arr)]
         out.append(f'<path d="{poly_path(pts)}" fill="none" stroke="{col}" stroke-width="2.5"/>')
-        out.append(f'<text x="{x0 + pw1 - 8}" y="{ly}" font-family="Courier New,monospace" font-size="12" font-weight="bold" fill="{col}" text-anchor="end">{lbl}</text>')
+        out.append(f'<text x="{x0 + pw1 - 8}" y="{ly}" font-family="Courier New,Liberation Mono,monospace" font-size="13" font-weight="bold" fill="{col}" text-anchor="end">{lbl}</text>')
 
     # Right panel: SGLD LLC + Effective Spectral Rank
     x2, pw2 = 406, 258
-    out += svg_axes(x2, y0, pw2, ph, "B. SGLD LLC Collapse & Rank Pruning", "AdamW step t", "LLC & Effective Rank",
+    out += svg_axes(x2, y0, pw2, ph, "B. Local geometry and rank", "AdamW step", "LLC and effective rank",
                     [0, 600, 1200, 1800], [0, 55, 110], lambda v: str(int(v)), lambda v: str(int(v)))
     mx2 = lambda t: x2 + (t / 1800.0) * pw2
     my2 = lambda v: y0 + ph - min(1.0, v / 110.0) * ph
@@ -666,12 +670,12 @@ def render_fig5_grokking_llc(data: dict):
     pts_rk = [(mx2(t), my2(v)) for t, v in zip(e6["steps"], e6["eff_rank"])]
     out.append(f'<path d="{poly_path(pts_llc)}" fill="none" stroke="{PALETTE["navy"]}" stroke-width="2.6"/>')
     out.append(f'<path d="{poly_path(pts_rk)}" fill="none" stroke="{PALETTE["ochre"]}" stroke-width="2.2" stroke-dasharray="5 3"/>')
-    # Peak dot at step 120 (index 2)
+    # First checkpoint with perfect training accuracy in the published run
     out.append(f'<circle cx="{pts_llc[2][0]:.1f}" cy="{pts_llc[2][1]:.1f}" r="4.2" fill="{PALETTE["brick"]}"/>')
-    out.append(f'<text x="{pts_llc[2][0] + 8:.1f}" y="{pts_llc[2][1] + 4:.1f}" font-family="Courier New,monospace" font-size="12" font-weight="bold" fill="{PALETTE["brick"]}">Peak 102.4</text>')
+    out.append(f'<text x="{pts_llc[2][0] + 8:.1f}" y="{pts_llc[2][1] + 4:.1f}" font-family="Courier New,Liberation Mono,monospace" font-size="13" font-weight="bold" fill="{PALETTE["brick"]}">Step 120 · {e6["llc"][2]:.1f}</text>')
 
-    out.append(f'<text x="{x2 + pw2 + 8}" y="{pts_rk[-1][1] + 4:.1f}" font-family="Courier New,monospace" font-size="12" font-weight="bold" fill="{PALETTE["ochre"]}">Rank 33</text>')
-    out.append(f'<text x="{x2 + pw2 + 8}" y="{pts_llc[-1][1] + 4:.1f}" font-family="Courier New,monospace" font-size="12" font-weight="bold" fill="{PALETTE["navy"]}">LLC 8.5</text>')
+    out.append(f'<text x="{x2 + pw2 + 8}" y="{pts_rk[-1][1] + 4:.1f}" font-family="Courier New,Liberation Mono,monospace" font-size="13" font-weight="bold" fill="{PALETTE["ochre"]}">Rank {e6["eff_rank"][-1]:.1f}</text>')
+    out.append(f'<text x="{x2 + pw2 + 8}" y="{pts_llc[-1][1] + 4:.1f}" font-family="Courier New,Liberation Mono,monospace" font-size="13" font-weight="bold" fill="{PALETTE["navy"]}">LLC {e6["llc"][-1]:.1f}</text>')
 
     out.append("</svg>")
     (ASSETS / "dlt-grokking-llc.svg").write_text("\n".join(out) + "\n")

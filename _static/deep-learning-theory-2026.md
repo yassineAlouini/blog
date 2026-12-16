@@ -1,363 +1,489 @@
 <p class="eyebrow">Research notes · updated 11 December 2026</p>
 
-What happened to deep learning theory after *The Principles of Deep Learning
-Theory*? The most interesting development is our growing ability to describe
-how a network's representations change during training, and to connect those
-changes to measurable outcomes: training speed, scaling with compute, and the
-usefulness of depth.
+Give two predictors the same 2,048 examples. One learns to weight a fixed
+set of features. The other can also learn new features, such as the
+product of two inputs. On the [small regression task below](#compositional),
+their mean squared errors on unseen examples are 0.566 and 0.029.
 
-Roberts, Yaida and Hanin's book offers a particular starting point. Treat a neural
-network as a system with many interacting degrees of freedom, identify a
-tractable Gaussian limit, then calculate the finite-width corrections that make
-the system interesting. That statistical-physics perspective remains productive,
-and it connects directly to random matrix theory and free probability. At the
-same time, frontier models operate in regimes where internal features move by
-$O(1)$—far beyond small perturbations around initialization. This article traces
-eight developments bridging the book's perturbative framework to the 2026
-research frontier, paired with small reproducible PyTorch experiments.
+What would a theory have to track to explain that gap? One question
+I kept coming back to after reading Roberts, Yaida and Hanin's
+*The Principles of Deep Learning Theory* was how training changes the
+way a network compares two inputs.
 
-The dates below distinguish publication venues from the first appearance of
-preprints. A 2026 publication may develop work first circulated earlier. Each
-result also comes with a scope: which architecture, training procedure or limit
-makes its conclusions possible. The companion plots come from controlled toy
-experiments run in PyTorch to illustrate the mechanisms rather than to benchmark
-production language models.
+The book starts with a network so wide that its statistics simplify. It
+then asks how much changes when each layer has a finite number of neurons.
+I'll start there and follow eight developments, from models that track
+features throughout training to experiments that measure what changes
+after a network fits its training set.
 
 <nav aria-label="Article contents">
+<strong>In this article</strong>
+<a href="#starting-point">Starting point · What changes with width?</a>
 <ol>
-<li><a href="#starting-point">The book's starting point: Gaussian perturbations, <em>L/n</em> and random matrices</a></li>
-<li><a href="#feature-dynamics">Following feature learning through time</a></li>
-<li><a href="#depth-data-width">Depth, data and width together</a></li>
-<li><a href="#parameterization">Scaling rules and modular norms that guide training</a></li>
-<li><a href="#scaling-laws">Explaining scaling-law exponents</a></li>
-<li><a href="#optimization">Optimization at the edge of stability</a></li>
-<li><a href="#in-context">When depth helps in-context learning and serial computation</a></li>
-<li><a href="#compositional">Compositional hierarchies and why depth beats fixed kernels</a></li>
-<li><a href="#singular-geometry">Singular learning theory, developmental stages and geometry</a></li>
-<li><a href="#reading">Reproducing the experiments &amp; what to read next</a></li>
+<li><a href="#feature-dynamics">Following features through training</a></li>
+<li><a href="#depth-data-width">Depth, data and width</a></li>
+<li><a href="#parameterization">Transferring a learning rate</a></li>
+<li><a href="#scaling-laws">What sets a scaling exponent?</a></li>
+<li><a href="#optimization">The edge of stability</a></li>
+<li><a href="#in-context">Depth and in-context learning</a></li>
+<li><a href="#compositional">Learning to reuse parts</a></li>
+<li><a href="#singular-geometry">Geometry after memorization</a></li>
 </ol>
+<a href="#reading">Reproduce the experiments · Further reading</a>
 </nav>
 
-<h2 id="starting-point">The book's starting point: Gaussian perturbations, <em>L/n</em> and random matrices</h2>
+The five figures come from small PyTorch experiments on a local RTX 3090.
+They isolate individual effects. For the papers, I give the preprint and
+publication dates separately where the distinction matters.
 
-In the book's setting, infinitely wide networks supply a Gaussian starting
-description. Finite-width corrections introduce interactions, while depth
-amplifies their accumulated effect. The depth-to-width ratio controls departures
-from the Gaussian description, yielding a perturbative theory of representation
-learning, signal propagation and architectural inductive bias.
-[The Principles of Deep Learning Theory, Cambridge University Press, 2022](https://arxiv.org/abs/2106.10165).
+<h2 id="starting-point">What changes with width?</h2>
 
-One distinction matters for everything that follows. A **Gaussian process**
-describes a distribution over functions at initialization. A **neural tangent
-kernel**, or NTK, describes how parameter changes affect predictions. They are
-related objects in wide-network theory, but they answer different questions.
+Pick a handful of inputs. Initialize a network at random, record its
+predictions, and repeat. If those predictions have a joint Gaussian
+distribution for every finite choice of inputs, the random function is a
+**Gaussian process**. This is the infinite-width starting point in
+[Roberts, Yaida and Hanin (Cambridge University Press, 2022)](https://arxiv.org/abs/2106.10165).
 
-For a scalar-output network, the empirical NTK is
-
-$$
-K_t(x,x') = \nabla_\theta f_{\theta_t}(x)^\top
-             \nabla_\theta f_{\theta_t}(x').
-$$
-
-With the summed squared loss $\mathcal{L}=\frac12\sum_j(f(x_j)-y_j)^2$ and
-Euclidean gradient flow $\dot\theta=-\nabla_\theta\mathcal{L}$, the training
-predictions satisfy
+Now take a training step on one input. How much does that change the
+prediction on another? A **kernel** assigns a similarity to each pair of
+inputs. The **neural tangent kernel** (NTK) compares the directions and
+sizes of the two prediction gradients. For a network with one output,
+the empirical NTK is their dot product.
 
 $$
+K_t(x,x') =
+\nabla_\theta f_t(x)^\top \nabla_\theta f_t(x').
+$$
+
+Here $x$ and $x'$ are inputs. The prediction $f_t(x)$ at time $t$ uses
+parameters $\theta_t$. Each gradient lists the derivatives with respect
+to those parameters. The superscript $\top$ denotes a transpose.
+A positive $K_t(x,x')$ means that a small step to raise one prediction
+also tends to raise the other.
+
+**Gradient flow** is the continuous-time limit of ordinary gradient descent.
+Let the loss $\mathcal L$ be half the sum of squared errors on training pairs
+$(x_j,y_j)$. The chain rule gives the change in each prediction.
+
+$$
+\begin{aligned}
+\mathcal L &= \tfrac12\sum_j (f_t(x_j)-y_j)^2,\\
+\dot\theta_t &= -\nabla_\theta \mathcal L,\\
 \frac{d f_t(x_i)}{dt}
-= -\sum_j K_t(x_i,x_j)\bigl(f_t(x_j)-y_j\bigr).
+&= -\sum_j K_t(x_i,x_j)\,(f_t(x_j)-y_j).
+\end{aligned}
 $$
 
-This identity follows directly from the chain rule. Approximating $K_t$ by a
-fixed $K_0$ makes the dynamics much easier to solve, but freezes internal
-features. Averaging the loss over $P$ samples would add a factor of $1/P$ on the
-right-hand side; a preconditioned optimizer changes the kernel governing these
-dynamics.
+The dot denotes a time derivative. Averaging the loss over $P$ examples
+divides the last sum by $P$. An optimizer that rescales the gradient
+before each update changes the kernel in that sum.
 
-### Small Gaussian perturbations and the four-point vertex
+So far the equations are exact. Replacing $K_t$ by its initial value
+$K_0$ gives a simpler model with fixed gradient features. It leaves out
+any change in which examples influence one another.
 
-To go beyond the frozen infinite-width limit, Roberts, Yaida and Hanin expand
-the layer-$\ell$ preactivation distribution in powers of $1/n$ around the
-Gaussian fixed point. The leading non-Gaussian interaction is captured by the
-connected **four-point vertex** $V^{(\ell)}$, measuring how squared preactivations
-of distinct neurons become statistically correlated. Treated as a discrete
-renormalization-group recursion across layers at criticality ($\chi_\parallel = 1$),
-each layer adds an $O(1/n)$ non-Gaussian kick:
+## How small departures from Gaussian behavior add up
+
+A neuron's **preactivation** is its input before the activation function
+acts. Feed the same input to two distinct neurons in layer $\ell$ and
+square their preactivations. Do the two squares tend to be large together
+across random initializations?
+
+Their covariance is the **connected four-point vertex** in the convention
+used here. It contains four factors, two from each neuron. Subtracting
+the product of the means removes the part we would get from independent
+neurons. For zero-mean, uncorrelated preactivations $z_i,z_j$ with common
+variance $q_\ell$, write
 
 $$
-V^{(\ell+1)} = \chi_\parallel^2\, V^{(\ell)} + \frac{1}{n_\ell}\,\mathrm{Var}\!\bigl[\phi(z)\phi(z)\bigr] + \mathcal{O}\!\left(\frac{1}{n^2}\right)
-\;\overset{\chi_\parallel = 1}{\Longrightarrow}\;
-\frac{V^{(L)}}{\bigl(K^{(L)}\bigr)^2} \propto \frac{L}{n}.
+\begin{aligned}
+q_\ell &= \mathbb E[z_i^2],\\
+V_\ell &= \mathbb E[z_i^2 z_j^2]-q_\ell^2,\quad i\ne j,\\
+v_\ell &= V_\ell/q_\ell^2.
+\end{aligned}
 $$
 
-For ReLU networks tuned to criticality ($\sigma_w^2 = 2$, $\sigma_b = 0$), the
-leading constant equals $5$, predicting $V^{(\ell)}/K^2 \approx 5(\ell - 1)/n$
-for small $r = (\ell - 1)/n$. When $0 < L/n \ll 1$, perturbation theory yields
-an analytic $O(L/n)$ drift in the NTK ($dK_t/dt \neq 0$). When $L/n$ becomes
-order one, higher cumulants accumulate and perturbative expansions around the
-Gaussian limit break down.
+The expectation averages over networks. Dividing by $q_\ell^2$ lets us
+compare layers even if their overall signal strengths differ.
 
-The same aspect ratio emerges independently from **random matrix theory (RMT)**
-and **free probability**. Because the input–output Jacobian of a depth-$L$
-network is a product of random matrices $J = \prod_{\ell=1}^L D^{(\ell)} W^{(\ell)}$,
-Pennington, Schoenholz and Ganguli used Voiculescu's free multiplicative
-S-transform to show that even at criticality, i.i.d. Gaussian weights broaden
-the Jacobian spectrum with depth, whereas orthogonal weights paired with smooth
-saturating activations can achieve **dynamical isometry** (all singular values
-concentrated near 1)
-([NeurIPS 2017](https://arxiv.org/abs/1711.04735)). In the joint large-width and
-large-depth limit, Hanin and Nica proved that finite-width fluctuations of deep
-ReLU random-matrix products are likewise governed by $L/n$
-([Commun. Math. Phys. 2020; preprint Dec 2018](https://arxiv.org/abs/1812.05994)).
+The book tracks a few statistics as we pass from one layer to the next.
+This repeated update is a **renormalization-group recursion**. To see
+which effects survive at large width $n$, the authors expand around the
+Gaussian limit in powers of $1/n$. This is **perturbation theory**.
 
-We can observe the $L/n$ data collapse directly in PyTorch by measuring the
-empirical cross-neuron connected four-point correlator across $M = 3{,}000$
-independent critical ReLU networks per width ($n \in \{32, 64, 128, 256, 512\}$,
-depths up to $L = 24$):
+For a concrete case, take the rectified linear unit (ReLU), which keeps
+positive inputs and sets negative ones to zero. Use independent Gaussian
+hidden weights of variance $2/n$ at width $n$ and zero biases. This choice
+is **critical** for signal variance. A small change in variance passes
+through a layer with gain $\chi_\parallel=1$.
+
+Here we can write the recursion exactly. The next layer's conditional
+variance is twice the mean of the squared ReLU outputs. For a standard
+Gaussian $Z$, the random variable $2\max(0,Z)^2$ has mean 1 and variance
+5. Averaging over $n$ neurons gives the factor $5/n$.
+
+$$
+\begin{aligned}
+1+v_{\ell+1} &= (1+5/n)(1+v_\ell),\\
+v_\ell &= (1+5/n)^{\ell-1}-1\\
+&\approx 5r,\qquad r=\frac{\ell-1}{n}\ll 1.
+\end{aligned}
+$$
+
+The first layer has independent neurons for a fixed input, so $v_1=0$.
+At depth $L$ the leading correction grows like $L/n$. In the book's training analysis,
+finite width also allows the NTK to drift at order $L/n$. Once that
+ratio is of order one, higher powers can matter as much as the first.
+The straight line in the next figure should then miss the curve.
+
+For each of five widths I used 3,000 independent networks and followed
+them through 24 layers. The excerpt shows the calculation for one
+ensemble of $M$ networks. Each row of $h$ starts with the same input,
+scaled to length $\sqrt n$. The script processes 500 networks at a time
+and combines the moments before dividing.
 
 ```python
-import math, torch, torch.nn.functional as F
-
-for n in [32, 64, 128, 256, 512]:
-    M, max_L = 3000, 24
-    x = torch.randn(1, n, device=device)
-    x = x / x.norm() * math.sqrt(n)
-    h = x.expand(M, n).clone()
-    for l in range(max_L):
-        std = (1.0 / math.sqrt(n)) if l == 0 else math.sqrt(2.0 / n)
-        W = torch.randn(M, n, n, device=device) * std
-        z = torch.bmm(W, h.unsqueeze(-1)).squeeze(-1)
-        z2 = z * z
-        K = z2.mean().item()
-        V_norm = ((z2[:, 0::2] * z2[:, 1::2]).mean().item() - K * K) / (K * K)
-        h = F.relu(z)
+for layer in range(24):
+    std = math.sqrt((1 if layer == 0 else 2) / n)
+    W = torch.randn(M, n, n, device=device) * std
+    z = torch.bmm(W, h.unsqueeze(-1)).squeeze(-1)
+    z2 = z.square()
+    q = z2.mean()
+    pairs = z2[:, 0::2] * z2[:, 1::2]
+    v = (pairs.mean() - q.square()) / q.square()
+    h = F.relu(z)
 ```
 
 <figure class="figure">
-<img src="../assets/dlt-four-point-collapse.svg" width="760" height="360" loading="lazy" alt="Empirical connected four-point vertex V^(l)/K^2 across five network widths n=32 to 512 collapsing onto a single curve versus aspect ratio r=(l-1)/n, matching the leading slope 5r at small r before curving upward.">
-<figcaption class="cap">Empirical four-point vertex across \(M = 3{,}000\) critical ReLU networks per width (PyTorch, local RTX 3090). Raw depth curves (left) separate by width, then collapse onto one universal curve against \(r = (\ell - 1)/n\) (right): the small-\(r\) empirical slope (\(r \le 0.06\)) is \(5.44\) versus the leading-order prediction \(5.00\), curving upward as higher-order non-Gaussian terms grow.</figcaption>
+<div class="plot" tabindex="0" role="region" aria-label="Figure 1, scroll horizontally on small screens">
+<img src="../assets/dlt-four-point-collapse.svg" width="760" height="360" loading="lazy" alt="Five curves separate by width when plotted by layer and nearly coincide at small depth-to-width ratios.">
+</div>
+<figcaption class="cap"><strong>Fig. 1.</strong> At a fixed layer, narrower networks show larger fluctuations (left). Plot the same measurements against \(r=(\ell-1)/n\) and the curves nearly coincide at small \(r\) (right). Across widths 32, 64, 128, 256 and 512, the slope fitted through the origin for \(0&lt;r\le 0.06\) is 5.44. The dashed line has slope 5.00.</figcaption>
 </figure>
 
-<h2 id="feature-dynamics">1. Following feature learning through time</h2>
+## How much does a layer stretch a signal?
 
-**Dynamical mean-field theory (DMFT)** replaces the description of every parameter
-with equations for collective quantities, including correlations of activations
-and gradients across examples and training times. These quantities determine
-the evolution of representations and predictions together.
+The input–output **Jacobian** maps a small change in the input to the resulting
+change in the output. Its singular values give the stretch factors along
+different directions. If they all stay close to one, signals keep their
+size in every direction of a square layer. This is **dynamical isometry**.
 
-Bordelon and Pehlevan derived self-consistent equations for infinite-width
-networks that retain feature learning. Their analysis includes regimes where
-the static NTK approximation and leading-order perturbation theory fail while
-the self-consistent description remains accurate.
-[Foundational work, first posted in 2022](https://arxiv.org/abs/2205.09653).
+Each layer contributes a weight matrix $W_\ell$ and a diagonal matrix
+$D_\ell$ of activation derivatives. The chain rule puts the first layer
+on the right of the product.
 
-This is a useful correction to the intuition that infinite width necessarily
-eliminates feature learning: the outcome depends on how the network and its
-updates are scaled as width grows.
+$$
+J = D_L W_L \cdots D_2 W_2 D_1 W_1.
+$$
 
-The approach has also reached transformers. Bordelon, Chaudhry and Pehlevan
-analyze training limits obtained by increasing attention-head dimension, head
-count or depth. These limits can have different statistical descriptions and
-different learned features. Their model allows attention to change throughout
-training, and they test convergence to the predicted limits numerically.
-[Infinite Limits of Multi-head Transformer Dynamics, NeurIPS 2024](https://arxiv.org/abs/2405.15712).
+**Random matrix theory** studies how the singular values of such products
+are distributed. Their collection is the singular value **spectrum**.
+For large matrices, **free probability** gives rules for
+combining spectra under a form of independence called freeness. Its
+**free S-transform** turns the corresponding product law into ordinary
+multiplication.
 
-**What advances beyond the book:** collective descriptions can follow substantial
-$O(1)$ representation changes non-perturbatively. The limits and
-parameterizations remain part of the claim; the equations are not an exact
-simulator of any finite transformer.
+[Pennington, Schoenholz and Ganguli (NeurIPS 2017)](https://arxiv.org/abs/1711.04735)
+used this tool to show why preserving the average squared stretch can
+still leave some directions nearly flat. With independent Gaussian
+weights the spectrum broadens with depth, even at criticality.
+Orthogonal weights with suitably tuned smooth, saturating activations
+can keep singular values near one.
 
-<h2 id="depth-data-width">2. Depth, data and width together</h2>
+The ratio $L/n$ appears again in a separate result.
+[Hanin and Nica (December 2018 preprint, *Communications in Mathematical Physics* 2020)](https://arxiv.org/abs/1812.05994)
+showed how it controls fluctuations in the length of a vector passed
+through deep ReLU matrix products as width and depth grow together.
 
-A particularly direct continuation is Hanin and Zlokapa's **Gibbs Measures from
-Deep Shaped Multilayer Perceptrons**, published in *Physical Review Letters* in
-February 2026. It studies Bayesian posteriors in networks with specially scaled
-nonlinearities using a diagrammatic, perturbative calculation.
+<h2 id="feature-dynamics">1. Following features through training</h2>
 
-With depth $L$, sample count $P$ and width $N$, a controlling quantity is
+What if the features move by an amount that stays appreciable as width
+grows? To follow that motion, compare the activations of two examples
+at two training times. Do the same for the gradients passed back through
+the network. **Dynamical mean-field theory** (DMFT) tracks these
+correlations in place of every individual weight.
+
+[Bordelon and Pehlevan (first posted in 2022)](https://arxiv.org/abs/2205.09653)
+derived equations in which the correlations determine how a typical neuron
+evolves. Averaging over those neurons must give back the same correlations.
+This consistency condition lets them follow changes of order one, $O(1)$,
+even when a fixed NTK or a first correction to it misses the dynamics.
+
+Width alone therefore tells us little about feature learning. We also
+need to know how the initial weights and updates scale with width.
+
+In a transformer, each attention head learns how much weight to give
+other tokens. [Bordelon, Chaudhry and Pehlevan (NeurIPS 2024)](https://arxiv.org/abs/2405.15712)
+let those weights change during training. They took three different
+limits by increasing the size of each head, the number of heads or the
+depth. The limits can give different learned features. The authors
+tested convergence numerically.
+
+> **Scope.** These equations describe the specified limits. A finite
+> transformer can still differ from the limiting prediction.
+
+<h2 id="depth-data-width">2. Depth, data and width</h2>
+
+A Bayesian calculation asks which networks remain plausible after we
+observe the training data. The distribution of their weights after
+conditioning on the data is the **posterior**.
+
+Hanin and Zlokapa study a **shaped multilayer perceptron** (MLP), a
+fully connected network whose activation gets closer to a straight line
+as depth increases. In their [May 2024 preprint](https://arxiv.org/abs/2405.16630),
+*Bayesian Inference with Deep Weakly Nonlinear Networks*, the activation
+adds a cubic term to its input, $\phi(z)=z+\psi z^3/L$, with strength
+set by $\psi$.
+
+They use diagrams to group terms in a perturbation expansion.
+Each of the $P$ examples can contribute to the accumulated correction.
+For depth $L$ and layer width $N$, the relevant ratio is
 
 $$
 \rho = \frac{LP}{N}.
 $$
 
-When $\rho$ tends to zero, the posteriors coincide with those of a kernel method.
-When it approaches a positive value, the analysis produces data-dependent
-deformations of the kernels and explicit first-order feature corrections. The
-large-depth, large-width and large-data limits do not generally commute.
-[Hanin and Zlokapa, PRL 136, 067301](https://doi.org/10.1103/xm8d-v66z).
+- As $\rho$ tends to zero, the posterior agrees with that of a kernel method.
+- When $\rho$ tends to a positive constant, the kernel depends on the data.
+  The paper gives the first correction to the features.
 
-The [May 2024 preprint](https://arxiv.org/abs/2405.16630) is freely available under
-the title *Bayesian Inference with Deep Weakly Nonlinear Networks*. It describes
-the calculation as a physics-level perturbative analysis and states its data
-assumptions explicitly, including fewer training samples than input dimensions.
+Taking width to infinity first can thus hide an effect that survives
+when all three quantities grow together. The journal article appeared
+in February 2026 as [*Gibbs Measures from Deep Shaped Multilayer Perceptrons*, Physical Review Letters 136, 067301](https://doi.org/10.1103/xm8d-v66z).
 
-**What advances beyond the book:** sample count joins architecture in determining
-the learning regime. This ratio is a result for the paper's shaped-network
-Bayesian setting, not a universal feature-learning threshold for SGD or Adam.
+> **Scope.** The preprint gives a physics-level perturbative argument.
+> It takes the input dimension large too, with fewer training examples
+> than input dimensions. This Bayesian calculation gives no general
+> threshold for stochastic gradient descent (SGD) or Adam.
 
-<h2 id="parameterization">3. Scaling rules and modular norms that guide training</h2>
+<h2 id="parameterization">3. Transferring a learning rate</h2>
 
-The choice of a large-network limit has practical consequences. **Maximal-update
-parameterization**, usually written $\mu$P, scales initialization and training
-hyperparameters with width so that feature updates remain $\Theta(1)$. It also
-motivates tuning hyperparameters on smaller networks and transferring them to
-larger ones. Yang and Hu's underlying feature-learning construction appeared as
-a November 2020 preprint and at ICML 2021, so it predates the book's publication.
-[Feature Learning in Infinite-Width Neural Networks](https://arxiv.org/abs/2011.14522).
-The practical hyperparameter-transfer method was developed in
-[Tensor Programs V, 2022](https://arxiv.org/abs/2203.03466).
+Suppose a learning rate works well on a small network. Can we reuse it
+when we double the width? **Maximal-update parameterization** ($\mu$P)
+scales initial weights and training settings with width so that typical
+feature updates stay of order one. That gives a reason to try tuning a
+small model first.
 
-Recent work asks how to preserve useful learning when **depth also changes**.
-Consider a Pre-LayerNorm residual stream with a depth-dependent branch multiplier:
+[Yang and Hu's construction](https://arxiv.org/abs/2011.14522) predates
+the book's publication. The preprint appeared in November 2020 and the
+paper at ICML 2021. [Tensor Programs V (2022)](https://arxiv.org/abs/2203.03466)
+developed the practical transfer method.
 
-$$
-h^{(\ell+1)} = h^{(\ell)} + \frac{1}{L^{\alpha}}\,\mathcal{F}_\ell\!\left(\mathrm{LN}\bigl(h^{(\ell)}\bigr);\, W^{(\ell)}\right).
-$$
+## What changes when we add layers?
 
-Without attenuation ($\alpha = 0$), residual variance accumulates linearly with
-$L$. Setting $\alpha = \tfrac{1}{2}$ stabilizes initialization variance through a
-diffusive limit, yet can drift deep blocks back toward lazy dynamics or disrupt
-depth-wise learning-rate transfer. In **CompleteP**, Dey and colleagues study a
-parameterization ($\alpha = 1$, i.e., $1/L$ residual scaling paired with matched
-per-module learning-rate and AdamW scaling) that combines depth-wise
-hyperparameter transfer with non-lazy learning across all layers. For models with
-about 1.5 billion non-embedding parameters, the authors report 11.8% and 34.4%
-FLOP savings over $\mu$P for an optimized model shape and a 179-layer model,
-respectively. These estimates use fitted loss-versus-compute curves; they are not
-measured wall-clock speedups.
-[Don't be lazy: CompleteP enables compute-efficient deep transformers, NeurIPS 2025](https://arxiv.org/abs/2505.01618).
-
-A closely related geometric viewpoint comes from the **modular norm** and
-**modular duality**. Large and colleagues define a recursive architecture-wide
-norm from atomic layer norms, proving Lipschitz gradient bounds and learning-rate
-transfer across width and depth
-([Scalable Optimization in the Modular Norm, NeurIPS 2024; preprint May 2024](https://arxiv.org/abs/2405.14813)).
-Bernstein and Newhouse recast common optimizers (without exponential moving
-averages) as exact non-Euclidean steepest descent under operator norms tailored
-to each layer's role
-([Old Optimizer, New Norm: An Anthology, Sep 2024](https://arxiv.org/abs/2409.20325)).
-For a linear weight matrix mapping unit-RMS inputs to unit-RMS outputs, steepest
-descent under the **RMS-to-RMS operator norm** yields the orthogonal polar factor
-$\mathrm{msign}(G) = U V^\top$:
+A residual block adds a correction to its input. In a **Pre-LayerNorm**
+block the branch that computes the correction first normalizes its input.
+With $L$ blocks, we can scale each correction by $L^{-\alpha}$.
 
 $$
-\Delta W = \arg\min_{\Delta W}\!\left[\langle G, \Delta W\rangle + \frac{\lambda}{2}\|\Delta W\|_{\mathrm{RMS}\to\mathrm{RMS}}^2\right]
-= -\frac{1}{\lambda}\sqrt{\frac{n_{\mathrm{out}}}{n_{\mathrm{in}}}}\,\mathrm{msign}(G),
+\begin{aligned}
+u_\ell &= \mathrm{LN}(h_\ell),\\
+h_{\ell+1} &= h_\ell + L^{-\alpha}\mathcal F_\ell(u_\ell,W_\ell).
+\end{aligned}
 $$
 
-which can be approximated cheaply on GPUs with quintic Newton–Schulz iterations
-(the spectral update behind optimizers such as **Muon**).
+Here $h_\ell$ is the running representation, $\mathrm{LN}$ is layer
+normalization, and $\mathcal F_\ell$ is the branch with weights $W_\ell$.
+The exponent $\alpha$ controls how much each branch contributes.
 
-To see depth-and-width hyperparameter transfer in practice, we train Pre-LN
-residual MLPs across four joint scales—from $(n=64, L=4)$ up to $(n=384, L=24)$—on
-a nonlinear synthetic teacher task under both Standard Parameterization ($\alpha=0$)
-and $\mu$P + CompleteP ($\alpha=1$):
+| Branch multiplier | What it controls |
+| --- | --- |
+| $1$ | With uncorrelated, equal-variance increments, the variance grows linearly with depth. |
+| $1/\sqrt L$ | This keeps the initial variance bounded. Learning rates can still fail to transfer, and some blocks can stay close to their initial linear approximation, a regime called **lazy learning**. |
+| $1/L$ | Each block makes a smaller contribution. To keep all layers learning as depth grows, the optimizer settings must change too. |
+
+AdamW adapts the step size for each weight using past gradients and
+applies weight decay separately. **CompleteP** pairs $1/L$ branch scaling
+with learning rates and AdamW settings matched to each module.
+[Dey and colleagues (NeurIPS 2025)](https://arxiv.org/abs/2505.01618)
+study how this combination transfers across depths while keeping layers
+out of the lazy regime.
+
+> **What the percentages measure.** For transformers with about 1.5 billion
+> non-embedding parameters trained on Cerebras CS-3, the authors fitted
+> loss against compute. At matched loss, they estimate **11.8% fewer
+> floating-point operations** than $\mu$P for the optimized shape and
+> **34.4% fewer** for the 179-layer model. These are fitted FLOP savings.
+> They do not measure elapsed time.
+
+## Measuring the size of an update
+
+Two weight changes of the same length can have very different effects
+on a layer's output. A **modular norm** measures the size of a change
+in each layer and combines those measures according to how the layers
+connect. [Large and colleagues (May 2024 preprint, NeurIPS 2024)](https://arxiv.org/abs/2405.14813)
+use this construction to bound how fast gradients can change and to
+study learning-rate transfer across width and depth.
+
+Once we set a size budget, which direction decreases the loss fastest?
+**Modular duality** turns a gradient into an update using the size
+measure chosen for each module. [Bernstein and Newhouse (September 2024)](https://arxiv.org/abs/2409.20325)
+show that several optimizers, with exponential moving averages switched
+off, perform steepest descent under particular norms.
+
+For a linear layer, measure a vector by its root mean square (RMS).
+The **RMS-to-RMS operator norm** of an update is the largest output
+RMS it can produce from an input of unit RMS. Factor the weight gradient
+$G$ into input directions $V$, output directions $U$ and positive
+singular values on the diagonal of $\Sigma$. Dropping those values
+leaves the polar factor $UV^\top$.
+
+$$
+\begin{aligned}
+G &= U\Sigma V^\top,\\
+\mathrm{msign}(G) &= UV^\top,\\
+\Delta W &= -\eta\sqrt{\frac{n_{\mathrm{out}}}{n_{\mathrm{in}}}}\,
+             \mathrm{msign}(G).
+\end{aligned}
+$$
+
+For input and output dimensions $n_{\mathrm{in}}$ and $n_{\mathrm{out}}$,
+this step minimizes the linearized loss change $\langle G,\Delta W\rangle$
+subject to an RMS-to-RMS budget $\eta$. The square root converts between
+the two RMS scales. **Muon** applies a related update to momentum,
+a running accumulation of gradients. A few **Newton–Schulz iterations**
+approximate the polar factor with matrix
+multiplications that run efficiently on a GPU.
+
+## A learning-rate sweep
+
+I trained four sizes of residual MLP to predict the output of a fixed
+nonlinear function. For each base rate $\eta$, I measured the mean
+squared error (MSE) on 512 held-out examples after 80 AdamW steps.
+
+The standard model uses one rate throughout. The simplified $\mu$P +
+CompleteP model uses $2\eta$ at the input and output and $64\eta/n$
+in the residual blocks of width $n$. It also starts the output weights
+at zero. Here is the part of the model that applies the scaling.
 
 ```python
-class ResBlockMLP(nn.Module):
-    def __init__(self, d_in, width, depth, mode="completep"):
-        super().__init__()
-        self.width, self.depth, self.mode = width, depth, mode
-        self.emb = nn.Linear(d_in, width, bias=False)
-        self.blocks = nn.ModuleList([
-            nn.Sequential(nn.LayerNorm(width, elementwise_affine=False),
-                          nn.Linear(width, width, bias=False), nn.GELU(),
-                          nn.Linear(width, width, bias=False))
-            for _ in range(depth)
-        ])
-        self.head = nn.Linear(width, 1, bias=False)
-        if mode == "completep":
-            nn.init.zeros_(self.head.weight)
-
-    def forward(self, x):
-        h = self.emb(x)
-        gain = (1.0 / self.depth) if self.mode == "completep" else 1.0
-        for blk in self.blocks:
-            h = h + gain * blk(h)
-        return (self.head(h) / self.width).squeeze(-1) if self.mode == "completep" else self.head(h).squeeze(-1)
+def forward(self, x):
+    scaled = self.mode == "completep"
+    gain = 1.0 / self.depth if scaled else 1.0
+    h = self.emb(x)
+    for block in self.blocks:
+        h = h + gain * block(h)
+    out = self.head(h).squeeze(-1)
+    return out / self.width if scaled else out
 ```
 
 <figure class="figure">
-<img src="../assets/dlt-completep-transfer.svg" width="760" height="360" loading="lazy" alt="Validation MSE versus base learning rate across four joint width and depth scales from n=64 L=4 to n=384 L=24. Standard parameterization shifts optimal learning rate leftward by 128x and diverges at n=384 L=24, while muP plus CompleteP aligns deep scales on log2 learning rate -4 with roughly fourfold lower MSE.">
-<figcaption class="cap">Joint width-and-depth learning-rate sweep on a nonlinear synthetic teacher (PyTorch AdamW, 80 steps, local RTX 3090). Under Standard Parameterization (left), the best \(\log_2(\eta)\) drifts from \(-8\) to \(-15\) and the deepest network diverges across the grid. Under \(\mu\)P + CompleteP with \(1/L\) branch scaling (right), scales \((128,8)\), \((256,16)\) and \((384,24)\) all share the same optimum at \(\log_2(\eta) = -4\) with validation MSE \(0.27\)–\(0.31\).</figcaption>
+<div class="plot" tabindex="0" role="region" aria-label="Figure 2, scroll horizontally on small screens">
+<img src="../assets/dlt-completep-transfer.svg" width="760" height="360" loading="lazy" alt="The standard model loses usable learning rates as it grows. The three larger scaled models share a minimum.">
+</div>
+<figcaption class="cap"><strong>Fig. 2.</strong> Dots mark the best visible settings. With standard scaling (left), the smallest model does best at \(\log_2\eta=-8\). The sweep extends down to \(-15\), a 128-fold reduction, yet the 384-wide, 24-layer run has no usable point. With scaled updates (right), the three larger models share a minimum at \(-4\), with validation MSE between 0.27 and 0.31.</figcaption>
 </figure>
 
-**Why this matters:** the theory suggests concrete scaling and preconditioning
-rules. The Cerebras CS-3 FLOP savings belong to CompleteP's specific transformer
-experiments, and the toy plot above illustrates the mechanism on residual MLPs
-rather than guaranteeing a universal speedup on every architecture.
+The four pairs of width and depth are $(64,4)$, $(128,8)$, $(256,16)$
+and $(384,24)$. The plot omits losses of 2.45 or more, including runs
+stopped for divergence. This comparison changes several settings at
+once. It cannot tell us how much of the gain comes from $1/L$ alone.
 
-<h2 id="scaling-laws">4. Explaining scaling-law exponents</h2>
+<h2 id="scaling-laws">4. What sets a scaling exponent?</h2>
 
-A measured relation such as
-
-$$
-\mathcal{E}(C) \approx \mathcal{E}_{\infty} + A C^{-\alpha}
-$$
-
-summarizes how error changes with compute $C$. A mechanism should also explain
-what determines $\alpha$, and when the relation changes.
-
-In **How Feature Learning Can Improve Neural Scaling Laws**, Bordelon, Atanasov
-and Pehlevan analyze a solvable model beyond the fixed-kernel regime. The outcome
-depends on the target's difficulty relative to the initial kernel. For hard
-targets outside its reproducing kernel Hilbert space—the function space
-associated with that kernel—feature learning can improve the training-time and
-compute exponents. For easier targets, the exponents need not change.
-[ICLR 2025; preprint first posted in 2024](https://arxiv.org/abs/2409.17858).
-
-**What advances beyond fitting curves:** representation learning can change the
-rate at which extra compute pays off. The analytical result is established in
-a simplified model, with supporting experiments on nonlinear networks. It does
-not identify one universal exponent for language-model training.
-
-<h2 id="optimization">5. Optimization at the edge of stability</h2>
-
-For gradient descent on a positive-curvature quadratic, stability requires the
-step size to be sufficiently small. Along a direction with curvature $\lambda$,
-the relevant threshold is $\eta\lambda=2$.
-
-Neural-network training often approaches this boundary:
+Suppose we double the compute budget. How much of the remaining error
+disappears? A **scaling law** summarizes the measured relation with a
+power of the compute budget $C$.
 
 $$
-\eta\,\lambda_{\max}(H) \approx 2,
+\mathcal E(C)-\mathcal E_\infty \approx A C^{-\alpha}.
 $$
 
-where $\eta$ is the learning rate and $H$ the loss Hessian. Loss can rise during
-individual steps as the parameters oscillate, even while longer-term training
-makes progress. Changes in curvature can feed back on those oscillations.
+Here $\mathcal E$ is error, $\mathcal E_\infty$ is its fitted floor and
+$A$ sets the scale. Doubling compute multiplies the gap above the floor
+by $2^{-\alpha}$. A change in $A$ shifts the curve. A change in $\alpha$
+alters the return on every doubling.
 
-**Understanding Optimization in Deep Learning with Central Flows**, by Cohen,
-Damian and colleagues, develops differential equations for the time-averaged
-trajectory $\bar\theta(t)$ of oscillatory optimizers. Once sharpness
-$S(\theta) = \lambda_{\max}(H(\theta))$ reaches the stability boundary $2/\eta$,
-the oscillation variance $\sigma^2(t) \ge 0$ acts as an implicit regularizer
-steering the averaged trajectory toward flatter regions:
+Think of fitting a function by weighting the kernel's features. The
+smallest length of a weight vector that represents the function gives
+its norm. Functions with finite norm form the kernel's
+**reproducing kernel Hilbert space** (RKHS). This gives a precise
+sense in which a target can be hard for the initial features.
+
+[Bordelon, Atanasov and Pehlevan (2024 preprint, ICLR 2025)](https://arxiv.org/abs/2409.17858)
+study a solvable model in which the features can move. For hard targets
+outside the initial kernel's RKHS, feature learning can improve the
+exponents for both training time and compute. For easier targets the
+exponents can stay the same.
+
+> **Scope.** Experiments on nonlinear networks support the mechanism.
+> The model leaves open which exponent to expect for a given language model.
+
+<h2 id="optimization">5. The edge of stability</h2>
+
+On a quadratic loss, a gradient descent step multiplies the displacement
+along a direction of positive curvature $\lambda$ by $1-\eta\lambda$.
+Here $\eta$ is the learning rate. At $\eta\lambda=2$ the displacement
+reverses sign without shrinking.
+
+In a network, the matrix of second derivatives of the loss, the
+**Hessian** $H$, changes as training proceeds. Its largest eigenvalue
+measures the sharpest upward curvature. Training often spends time
+near the **edge of stability**, where the sharpest direction is close
+to the quadratic threshold.
 
 $$
-\frac{d\bar{\theta}}{dt} = -\eta\left(\nabla \mathcal{L}(\bar{\theta}) + \frac{1}{2}\,\sigma^2(t)\,\nabla S(\bar{\theta})\right),
-\qquad S(\bar{\theta}) = \frac{2}{\eta}.
+S(\theta)=\lambda_{\max}(H(\theta)),\qquad
+\eta S(\theta)\approx 2.
 $$
 
-Their predictions capture long-term trajectories numerically and explain how
-adaptive optimizers interact with local loss geometry.
-[ICLR 2025 paper and illustrated explanation](https://centralflows.github.io/).
+Here $S$ denotes sharpness at parameters $\theta$. Loss can rise on one
+step and fall on the next. If we average over those oscillations, we
+often see a slow decrease.
 
-The experiment below measures the exact top Hessian eigenvalue via autograd
-Hessian–vector products during full-batch GD on a 3-layer `tanh` MLP, alongside
-a 5-step Newton–Schulz **Muon** comparison on anisotropic power-law regression
-data:
+A **Central Flow** is a differential equation for that smoothed path.
+[Cohen, Damian and colleagues (ICLR 2025)](https://centralflows.github.io/)
+show how the size of the oscillations feeds back into the path. For
+ordinary gradient descent with one active sharp direction, their
+equation on the boundary takes the form
+
+$$
+\begin{aligned}
+\frac{d\bar\theta}{dt}
+&= -\eta\nabla\mathcal L(\bar\theta)
+   -\frac{\eta}{2}\sigma^2(t)\nabla S(\bar\theta),\\
+S(\bar\theta)&=2/\eta.
+\end{aligned}
+$$
+
+Time $t$ counts steps. The first term follows the loss gradient at the
+averaged parameters $\bar\theta$. The second points toward lower
+sharpness. Its strength depends on the oscillation variance
+$\sigma^2(t)\ge 0$. The authors also compare their predictions with
+the trajectories of adaptive optimizers.
+
+> **Scope.** The clearest tests use deterministic updates. Sampling a
+> minibatch introduces another source of noise. The boundary $2/\eta$
+> belongs to ordinary gradient descent. An optimizer that rescales
+> directions can have a different boundary.
+
+## Two checks on small networks
+
+For the first plot I used full-batch gradient descent on a three-layer
+MLP with hyperbolic tangent activations. Automatic differentiation
+computes Hessian–vector products. Applying them repeatedly steers a
+random vector toward the eigenvector with the largest absolute eigenvalue.
+The script uses 14 iterations, so this is a sharpness estimate when
+positive curvature dominates.
+
+The second plot compares optimizers on a separate regression task.
+Input directions have unequal variances, with the variance of direction
+$k$ proportional to $k^{-1.3}$. The Muon implementation uses five
+Newton–Schulz steps on the larger matrices and a normalized update for
+the output layer.
 
 ```python
 def top_hessian_eig(net, X, y, n_iter=14):
     params = list(net.parameters())
-    grads = torch.autograd.grad(F.mse_loss(net(X), y), params, create_graph=True)
+    loss = F.mse_loss(net(X), y)
+    grads = torch.autograd.grad(loss, params, create_graph=True)
     v = [torch.randn_like(p) for p in params]
-    v = [vi / math.sqrt(sum((u * u).sum().item() for u in v)) for vi in v]
+    norm = math.sqrt(sum(u.square().sum().item() for u in v))
+    v = [vi / norm for vi in v]
     for _ in range(n_iter):
         gv = sum((g * vi).sum() for g, vi in zip(grads, v))
         hv = torch.autograd.grad(gv, params, retain_graph=True)
-        eig = sum((hvi * vi).sum().item() for hvi, vi in zip(hv, v))
+        eig = sum((u * w).sum().item() for u, w in zip(hv, v))
         norm = math.sqrt(sum((hvi * hvi).sum().item() for hvi in hv)) + 1e-12
         v = [hvi.detach() / norm for hvi in hv]
     return abs(eig)
@@ -375,140 +501,239 @@ def newton_schulz_msign(G, steps=5):
 ```
 
 <figure class="figure">
-<img src="../assets/dlt-eos-muon.svg" width="760" height="360" loading="lazy" alt="Left panel shows exact top Hessian eigenvalue during PyTorch full-batch GD rising and oscillating around 2/eta for eta=0.14 (threshold 14.3) and eta=0.22 (threshold 9.1). Right panel shows log10 MSE on anisotropic power-law data where Newton-Schulz Muon outperforms AdamW and SGD with momentum.">
-<figcaption class="cap">Left: exact autograd HVP sharpness \(\lambda_{\max}(H)\) during deterministic GD on a 3-layer <code>tanh</code> MLP; both learning rates sharpen past and self-regulate near their \(2/\eta\) thresholds (\(14.3\) and \(9.1\)) while loss drops non-monotonically (\(0.98 \to 0.11\)). Right: on anisotropic data (\(\lambda_k \propto k^{-1.3}\)), 5-step Newton–Schulz Muon reaches \(0.023\) MSE versus \(0.033\) for AdamW and \(0.179\) for SGD+momentum.</figcaption>
+<div class="plot" tabindex="0" role="region" aria-label="Figure 3, scroll horizontally on small screens">
+<img src="../assets/dlt-eos-muon.svg" width="760" height="360" loading="lazy" alt="Sharpness oscillates near two different thresholds. On a separate task, Muon finishes with the lowest training error.">
+</div>
+<figcaption class="cap"><strong>Fig. 3.</strong> With learning rates 0.14 and 0.22, estimated sharpness crosses the dashed thresholds of 14.3 and 9.1 (left). Loss falls unevenly from 0.98 to 0.11. On the separate regression task (right), the final recorded training MSE is 0.023 for Muon, 0.033 for AdamW and 0.179 for SGD with momentum.</figcaption>
 </figure>
 
-**Connection to effective theory:** averaging over fast oscillations exposes
-slower dynamics that small-step gradient flow misses. The strongest demonstrations
-concern deterministic optimization; realistic stochastic training introduces
-additional noise effects, and the threshold $\eta\lambda_{\max}=2$ applies to
-ordinary gradient descent rather than every preconditioned optimizer.
+<h2 id="in-context">6. Depth and in-context learning</h2>
 
-<h2 id="in-context">6. When depth helps in-context learning and serial computation</h2>
+In **in-context learning**, examples in the input change a model's
+prediction while its weights stay fixed. If a transformer gets more
+examples, does it still need as many layers?
 
-In-context learning adapts predictions using examples supplied in the input,
-without updating model weights. Explaining which resources make it effective
-requires separating width, depth, context length and training time.
+[Bordelon, Letey and Pehlevan (ICLR 2026)](https://proceedings.iclr.cc/paper_files/paper/2026/hash/24d36eee157559e0d2549455fba28f6a-Abstract-Conference.html)
+study this question for regression with deep linear self-attention.
+Their [October 2025 preprint](https://arxiv.org/abs/2510.01098)
+analyzes prediction error as width, depth, context length and training
+time grow together. The answer depends on the covariance, which describes
+how input variation is distributed across directions.
 
-Bordelon, Letey and Pehlevan do this for regression in a deep linear
-self-attention model. Under isotropic or fixed-covariance task settings, their
-analysis finds that depth helps only when context length is limited. When
-structured covariances vary across contexts through random rotations, depth
-can remain helpful even with unlimited context. Their joint asymptotic analysis
-connects risk to model shape and computational resources.
-[Theory of Scaling Laws for In-Context Regression, ICLR 2026; preprint first posted in October 2025](https://proceedings.iclr.cc/paper_files/paper/2026/hash/24d36eee157559e0d2549455fba28f6a-Abstract-Conference.html).
+- **Fixed covariance.** When every context has the same covariance,
+  including equal variance in all directions, depth helps only while
+  the context is short enough to limit performance.
+- **Rotating covariance.** When the directions of large and small
+  variance rotate randomly between contexts, depth can still help
+  with unlimited examples.
 
-From a complementary circuit-complexity angle, Merrill and Sabharwal prove that
-fixed-depth log-precision transformers sit inside the parallel complexity class
-$\mathsf{TC}^0$, which limits inherently sequential state tracking unless vertical
-depth grows or autoregressive **chain-of-thought** tokens supply serial
-intermediate steps ([ICLR 2024; preprint Oct 2023](https://arxiv.org/abs/2310.07923)).
+There is a second reason to care about depth. Some computations need
+the result of one step before the next can start. The circuit class
+$\mathsf{TC}^0$ allows a polynomial number of threshold gates in a
+constant number of parallel layers. Each gate can read many bits and
+check whether their sum reaches a threshold.
 
-**Why it matters:** the benefit of depth is tied both to task covariance
-structure and to sequential computational depth. Both results analyze idealized
-transformer abstractions rather than full natural-language reasoning.
+For fixed depth and precision growing logarithmically with input
+length, a transformer that answers immediately has this circuit upper
+bound. A **chain of thought** gives it extra serial steps because each
+generated token becomes input to the next pass.
+[Merrill and Sabharwal (October 2023 preprint, ICLR 2024)](https://arxiv.org/abs/2310.07923)
+study how the number of such steps changes what it can compute.
 
-<h2 id="compositional">7. Compositional hierarchies and why depth beats fixed kernels</h2>
+The regression result concerns the usefulness of extra layers for
+a particular distribution. The circuit bound concerns what an idealized
+model can compute at all. Neither settles how a language model reasons
+about a particular prompt.
 
-Static kernel limits (including infinite-width NTK) struggle to explain why deep
-networks avoid the curse of dimensionality on natural data. A sharper answer
-comes from modeling data as **hierarchically compositional**.
+<h2 id="compositional">7. Learning to reuse parts</h2>
 
-In **How Deep Neural Networks Learn Compositional Data: The Random Hierarchy
-Model**, Cagnetta, Petrini, Tomasini, Favero and Wyart build a tree-structured
-synthetic grammar of depth $L$, branching factor $s$, vocabulary size $v$, and
-$m$ synonymous production rules per symbol
-([Physical Review X, July 2024; preprint July 2023](https://arxiv.org/abs/2307.02129)).
-Because synonyms substitute independently at every node, the space of valid
-inputs grows doubly exponentially in $L$. Fixed kernels cannot learn internal
-synonym invariances and require exponentially many samples, whereas deep
-feature-learning networks recover local invariances layer by layer once
-input–label correlations exceed sampling noise:
+Imagine a label that can be written as several different groups of
+symbols. Each symbol can in turn be written several ways. A learner
+that recognizes two groups as synonyms can reuse what it knows about
+one whenever it sees the other.
+
+This is the idea behind the **Random Hierarchy Model** of
+[Cagnetta, Petrini, Tomasini, Favero and Wyart (July 2023 preprint, *Physical Review X*, July 2024)](https://arxiv.org/abs/2307.02129).
+A random grammar assigns each symbol $m$ synonymous groups of $s$
+children. Each group identifies its parent unambiguously. Starting
+from one of $n_c$ classes, repeat the expansion for $L$ levels using a
+vocabulary of size $v$ at each level.
+
+The input has $d=s^L$ symbols. The number of possible inputs per class
+grows much faster than the number of examples the authors' deep
+networks needed.
 
 $$
-P_{\mathrm{kernel}} \sim m^{s^L}
-\qquad \text{versus} \qquad
-P_{\mathrm{deep}} \sim v\, m^{s+1}
-\quad (\text{or } n_c m^L \text{ under class-level hierarchy}).
+\begin{aligned}
+\text{Inputs per class} &= m^{(d-1)/(s-1)},\\
+P_* &\approx n_c\,m^L.
+\end{aligned}
 $$
 
-On the dynamical side, Abbe, Boix-Adserà and Misiakiewicz characterize how SGD
-traverses compositional targets sequentially via **leap complexity** and
-**saddle-to-saddle dynamics**: low-degree interactions are learned first and
-unlock higher-degree leaps in stages rather than all at once
-([COLT 2023; preprint Feb 2023](https://arxiv.org/abs/2302.11055)).
+The first line counts independent choices at every internal node.
+The second is the empirical sample size $P_*$ at which test error
+falls below a tenth of the random-guess error for the matched deep
+architectures. At fixed $m$ and $s$, it grows as a power of $d$.
 
-A small PyTorch test on a 24-dimensional compositional target
-$y = 0.75\,x_0 x_1 x_2 x_3 + 0.25\,x_0 x_1$ illustrates the separation against the
-exact analytical infinite-width ReLU arc-cosine NTK:
+The networks begin to group synonyms when local correlations with
+the label rise above sampling noise. In the maximal case
+$n_c=v$ and $m=v^{s-1}$, the paper's fixed convolutional NTK still
+makes substantial errors even with nearly all possible examples.
+
+## Which part comes first?
+
+For a polynomial in Boolean inputs, order the terms and count how
+many previously unseen variables each term introduces. The smallest
+possible value of the largest such jump is its **leap complexity**.
+For example, consider the target from the opening.
+
+$$
+y = 0.25\,x_0 x_1 + 0.75\,x_0 x_1 x_2 x_3.
+$$
+
+Each of the 24 inputs is either $-1$ or $1$. Starting with the pair
+$x_0 x_1$ introduces two variables. The four-way product adds just
+two more. Starting with the larger term would require four at once.
+
+[Abbe, Boix-Adserà and Misiakiewicz (February 2023 preprint, COLT 2023)](https://arxiv.org/abs/2302.11055)
+study how SGD can learn such terms in stages. The network spends time
+near a partially learned solution before another direction opens up.
+They call this **saddle-to-saddle dynamics**. They prove results for
+specific settings and conjecture a broader relation between leap
+complexity and training time.
+
+I compared two MLPs with a fixed infinite-width ReLU NTK. The code
+computes the kernel between rows of two input matrices. It clips the
+cosines just inside the endpoints before taking the inverse cosine.
+Ridge regression then fits the labels with a small penalty on the
+size of the solution.
 
 ```python
 def relu_ntk_gram(A, B, d=24):
     c = torch.clamp((A @ B.T) / d, -0.9999, 0.9999)
     theta = torch.acos(c)
-    return (torch.sin(theta) + (math.pi - theta) * c) / math.pi + c * ((math.pi - theta) / math.pi)
+    gate = (math.pi - theta) / math.pi
+    return torch.sin(theta) / math.pi + 2 * c * gate
 ```
 
 <figure class="figure">
-<img src="../assets/dlt-compositional-vs-ntk.svg" width="680" height="340" loading="lazy" alt="Test MSE versus training sample size P from 64 to 2048 on a 24-dimensional compositional target. At P=2048, the frozen ReLU NTK stalls at 0.566 MSE while a 4-layer feature-learning MLP reaches 0.029 MSE, 19.6x lower.">
-<figcaption class="cap">Empirical sample complexity on a 24-D hierarchical compositional target (\(N_{\text{test}} = 1{,}500\), PyTorch). At \(P = 2{,}048\), the exact frozen analytical ReLU NTK ridge regressor stays at \(0.566\) MSE, while the shallow MLP reaches \(0.054\) and the 4-layer feature-learning MLP drops to \(0.029\) MSE (\(19.6\times\) lower than the frozen kernel).</figcaption>
+<div class="plot" tabindex="0" role="region" aria-label="Figure 4, scroll horizontally on small screens">
+<img src="../assets/dlt-compositional-vs-ntk.svg" width="680" height="340" loading="lazy" alt="The fixed kernel leads with 64 examples. Both MLPs have lower test error at 2,048 examples.">
+</div>
+<figcaption class="cap"><strong>Fig. 4.</strong> On 1,500 test examples, the frozen NTK has the lowest MSE at 64 training examples. At 2,048 the order reverses. Test MSE is 0.566 for the frozen kernel, 0.054 for the shallow MLP and 0.029 for the four-layer MLP. The kernel error is \(19.6\times\) the four-layer error.</figcaption>
 </figure>
 
-**Scope:** synthetic hierarchies and Boolean staircases isolate compositionality
-cleanly; real language and image distributions mix compositional syntax with
-sparse factual memorization and heavy-tailed Zipfian frequencies.
+> **Scope.** This Boolean example tests reuse of a pair of variables.
+> It does not reproduce the random grammar or isolate depth from every
+> other training choice. Language and images also involve rare events,
+> memorized facts and highly uneven frequencies.
 
-<h2 id="singular-geometry">8. Singular learning theory, developmental stages and geometry</h2>
+<h2 id="singular-geometry">8. Geometry after memorization</h2>
 
-Classical statistical asymptotics (such as BIC) assume a **regular** parameter
-space with an invertible Fisher information matrix. Neural networks violate this
-assumption everywhere: neuron permutations, rescaling symmetries, dead units and
-low-rank bottlenecks make the parameter-to-function map highly **singular**.
+Two networks can make the same predictions even when their weights
+differ. For instance, multiply a ReLU unit's incoming weights and bias
+by two and halve its outgoing weights. Its contribution stays the same.
 
-In Sumio Watanabe's **Singular Learning Theory (SLT)**, algebraic geometry
-(resolution of singularities) replaces the raw parameter count $d/2$ in the
-Bayesian free energy with a geometric invariant—the **real log canonical
-threshold (RLCT)** $\lambda$:
+This matters when we count parameters. The **Fisher information matrix**
+measures how sensitively a probability model responds to small parameter
+changes. A direction that leaves the distribution unchanged can make
+the matrix singular. Continuous rescalings, inactive units and redundant
+factors can create such directions. Permuting neurons also gives
+equivalent solutions, though a discrete permutation alone need not make
+the local matrix singular.
+
+## How much room is there near a good fit?
+
+Bayesian evidence $Z_n$ averages the likelihood of $n$ observations
+over the prior. It rewards a good fit that persists over a large region
+of parameter space. Its negative logarithm is the **Bayesian free energy**
+$F_n$.
+
+For a regular model with $d$ identifiable parameters, the Bayesian
+information criterion uses a penalty of $(d/2)\ln n$ on this scale.
+Watanabe's **singular learning theory** describes how the penalty
+changes when the usual local quadratic approximation fails.
+The **real log canonical threshold** (RLCT), $\lambda$, measures how
+quickly the prior mass near the best fit shrinks as we tighten the
+allowed error.
 
 $$
-F_n = -\ln Z_n = n\, L_n(w^*) + \lambda \ln n - (m - 1)\ln\ln n + \mathcal{O}_p(1),
-\qquad \lambda_{\mathrm{singular}} \ll \frac{d}{2}.
+\begin{aligned}
+F_n &= -\ln Z_n\\
+&= n L_n(w^*) + \lambda\ln n\\
+&\quad -(m-1)\ln\ln n + O_p(1).
+\end{aligned}
 $$
 
-Degenerate, lower-$\lambda$ solutions occupy vastly larger local parameter volume,
-inducing a geometric Occam's razor even in heavily overparameterized models. To
-measure this quantity in finite neural networks, Lau, Murfet, Wei and colleagues
-introduced the **Local Learning Coefficient (LLC)** $\hat\lambda(w^*)$, estimated
-via localized Stochastic Gradient Langevin Dynamics (SGLD) around any checkpoint
-([Quantifying Degeneracy in Singular Models via the Learning Coefficient, Aug 2023](https://arxiv.org/abs/2308.12108)):
+- $L_n(w^*)$ is the mean negative log likelihood at a population optimum.
+- $\lambda$ replaces $d/2$ and can be smaller in a singular model.
+  The integer $m$ is the multiplicity of the leading singularity.
+- $O_p(1)$ denotes a remainder bounded in probability as $n$ grows.
+
+At equal fit, a smaller $\lambda$ gives a smaller leading penalty.
+Can we see a related change during training?
+
+## A local measurement at a checkpoint
+
+The **local learning coefficient** (LLC) describes the geometry near
+one solution. [Lau, Furman, Wang, Murfet and Wei (August 2023 preprint)](https://arxiv.org/abs/2308.12108)
+estimate it by measuring the excess loss of nearby weights.
+**Stochastic gradient Langevin dynamics** (SGLD) adds Gaussian noise to
+gradient steps to sample such weights. A restoring force keeps the
+samples near the checkpoint $w^*$.
+
+Write $\hat L_n$ for mean training loss. The following distribution
+weights nearby samples by both their loss and their distance from $w^*$.
 
 $$
-\hat{\lambda}(w^*) = n\beta\left(\mathbb{E}_{w \mid w^*,\,\gamma}\!\bigl[\hat{L}_n(w)\bigr] - \hat{L}_n(w^*)\right),
-\qquad p(w \mid w^*,\gamma) \propto \exp\!\left(-n\beta \hat{L}_n(w) - \frac{\gamma}{2}\|w - w^*\|^2\right).
+\begin{aligned}
+E(w) &= n\beta\,\hat L_n(w)
+       + \tfrac{\gamma}{2}\lVert w-w^*\rVert^2,\\
+p(w) &\propto \exp(-E(w)),\\
+\hat\lambda(w^*) &= n\beta\bigl(
+\mathbb E_p[\hat L_n(w)]-\hat L_n(w^*)\bigr).
+\end{aligned}
 $$
 
-Applied to transformers during training, tracking $\hat\lambda$ reveals discrete
-**developmental stages**—plateaus punctuated by geometric reorganizations as
-internal circuits form
-([The Developmental Landscape of In-Context Learning, Feb 2024](https://arxiv.org/abs/2402.02364)).
-This geometric perspective sits naturally alongside **neural collapse** at the
-classification head (where last-layer class means converge to a symmetric simplex
-equiangular tight frame) and **superposition** in intermediate layers (packing
-more sparse features than ambient dimensions as nearly orthogonal directions).
+Here $E$ is the sampling energy and $\beta$ the inverse temperature.
+The product $n\beta$ sets the weight on loss,
+and $\gamma$ controls localization. The expectation averages over
+weights drawn from $p$. Larger $\gamma$ keeps them closer to the checkpoint.
 
-We can observe a developmental LLC transition directly on the standard modular
-addition grokking benchmark $(a + b) \bmod 59$ trained with AdamW and weight
-decay:
+In [*The Developmental Landscape of In-Context Learning* (February 2024)](https://arxiv.org/abs/2402.02364),
+plateaus and turns in the estimated LLC help identify **developmental
+stages**, intervals during which a transformer learns particular
+behaviors. Other geometric measurements look directly at features.
+In **neural collapse**, the centers of the final-layer classes approach
+a symmetric arrangement with equal pairwise angles. In **superposition**,
+a layer represents more sparse features than it has dimensions by
+letting their directions overlap.
+
+## Addition modulo 59
+
+I trained a network with AdamW and weight decay 0.8 to predict the
+remainder of $a+b$ after division by 59. It fits the training pairs
+long before it gets nearly all held-out pairs right. This delayed
+generalization is called **grokking**.
+
+Every 60 steps I estimated the LLC and measured the **effective rank**
+of the hidden weight matrix. This counts how many singular directions
+carry appreciable weight. The script normalizes the squared singular
+values into probabilities and exponentiates their entropy.
+
+For the LLC it takes 45 noisy full-batch steps, discards the first 12
+and clips negative estimates to zero. Here $n\beta=120$ and $\gamma=12$.
 
 ```python
-def estimate_llc_sgld(net, a_tr, b_tr, y_tr, n_steps=45, eps=1.5e-4, gamma=12.0, nbeta=120.0):
+def estimate_llc_sgld(net, a_tr, b_tr, y_tr, n_steps=45,
+                      eps=1.5e-4, gamma=12.0, nbeta=120.0):
     w_star = [p.detach().clone() for p in net.parameters()]
     base_loss = F.cross_entropy(net(a_tr, b_tr), y_tr).item()
     w_cur = [w.clone().requires_grad_(True) for w in w_star]
     losses = []
     for s in range(n_steps):
-        h = F.relu(F.linear(w_cur[0][a_tr] + w_cur[0][b_tr], w_cur[1]))
+        inputs = w_cur[0][a_tr] + w_cur[0][b_tr]
+        h = F.relu(F.linear(inputs, w_cur[1]))
         loss = F.cross_entropy(F.linear(h, w_cur[2]), y_tr)
         if s >= 12:
             losses.append(loss.item())
@@ -521,56 +746,60 @@ def estimate_llc_sgld(net, a_tr, b_tr, y_tr, n_steps=45, eps=1.5e-4, gamma=12.0,
 ```
 
 <figure class="figure">
-<img src="../assets/dlt-grokking-llc.svg" width="760" height="360" loading="lazy" alt="Left panel shows train and test accuracy on modular addition mod 59: train reaches 100 percent by step 120 while test groks from 45 percent to 99.7 percent. Right panel shows SGLD Local Learning Coefficient spiking to 102.4 during memorization and collapsing 12x to 8.5 during generalization alongside effective spectral rank falling from 59.0 to 33.0.">
-<figcaption class="cap">Modular addition \((a+b)\bmod 59\) trained with AdamW (\(\text{wd} = 0.8\), PyTorch RTX 3090). At step 120 the network memorizes \(100\%\) of training pairs (\(45\%\) test) and its SGLD LLC peaks at \(102.4\). As test accuracy groks to \(99.7\%\) by step 1800, the empirical LLC collapses \(12\times\) to \(8.5\) while the effective spectral rank of the hidden weight matrix compresses from \(59.0\) to \(33.0\).</figcaption>
+<div class="plot" tabindex="0" role="region" aria-label="Figure 5, scroll horizontally on small screens">
+<img src="../assets/dlt-grokking-llc.svg" width="760" height="360" loading="lazy" alt="Test accuracy catches up with training accuracy as the estimated local learning coefficient and effective rank decline.">
+</div>
+<figcaption class="cap"><strong>Fig. 5.</strong> At step 120, training accuracy is 100%, test accuracy is 45% and the estimated LLC is 102.4. By step 1,800, test accuracy reaches 99.7% and the estimate falls about \(12\times\) to 8.5. Effective rank falls from 59.0 at initialization to 33.0 at the end.</figcaption>
 </figure>
 
-**Honest limitation:** Watanabe's theorem characterizes exact Bayesian posteriors
-as $n \to \infty$, whereas real training uses non-equilibrium SGD or AdamW, and
-finite-step SGLD LLC estimates depend sensitively on the localization scale
-$\gamma$ and inverse temperature $n\beta$. Bridging singular Bayesian geometry
-with non-equilibrium optimization remains an active open problem.
+> **Scope.** Watanabe's expansion describes exact Bayesian inference
+> as $n\to\infty$. AdamW follows a path through parameter space.
+> A short sampling run around one point on that path depends on the
+> localization strength, temperature and step count. The two curves
+> alone cannot establish what caused generalization.
 
-<h2 id="reading">Reproducing the experiments &amp; what to read next</h2>
+<h2 id="reading">Reproduce the experiments</h2>
 
-All five empirical SVG figures above were generated by the self-contained
-companion script `code/dl_theory_experiments.py` in this repository (about 40
-seconds end-to-end on a single RTX 3090, or a few minutes on CPU):
+Run the [companion script](../code/dl_theory_experiments.py) from the
+repository root with PyTorch and NumPy installed.
 
 ```bash
 python3 code/dl_theory_experiments.py --run
 ```
 
-The following map connects the questions in this post to a manageable reading path.
+The script writes measurements to `code/outputs/dl_theory_experiments.json` and regenerates all five SVGs.
+The original run took about 40 seconds on one RTX 3090. Allow a few
+minutes on CPU. Results can vary with hardware and PyTorch version.
+To redraw the plots from a saved run, pass `--render-only path/to/results.json`.
 
-| If you want to understand… | Start with… | Keep track of… |
+## Further reading
+
+| Question | Reading | Key assumption or quantity |
 | --- | --- | --- |
-| The book's perturbative starting point | [Roberts–Yaida–Hanin](https://arxiv.org/abs/2106.10165) | Criticality, $1/n$ expansion and the $L/n$ four-point vertex |
-| Random matrix products &amp; isometry | [Pennington–Schoenholz–Ganguli](https://arxiv.org/abs/1711.04735) &amp; [Hanin–Nica](https://arxiv.org/abs/1812.05994) | Free S-transform at init and finite-$L/n$ Jacobian fluctuations |
-| The closest Bayesian continuation | [Hanin–Zlokapa](https://doi.org/10.1103/xm8d-v66z) | Shaped nonlinearities and joint $\rho = LP/N$ limits |
-| Strong feature-learning dynamics | [Bordelon–Pehlevan DMFT](https://arxiv.org/abs/2205.09653) | Parameterization and evolving collective kernels |
+| Finite width | [Roberts–Yaida–Hanin](https://arxiv.org/abs/2106.10165) | Criticality, $1/n$ expansion and the $L/n$ four-point vertex |
+| Random matrix products &amp; isometry | [Pennington–Schoenholz–Ganguli](https://arxiv.org/abs/1711.04735) &amp; [Hanin–Nica](https://arxiv.org/abs/1812.05994) | S-transform at initialization and $L/n$ fluctuations |
+| Bayesian inference | [Hanin–Zlokapa](https://doi.org/10.1103/xm8d-v66z) | Shaped nonlinearities and joint $\rho = LP/N$ limits |
+| Changing features | [Bordelon–Pehlevan DMFT](https://arxiv.org/abs/2205.09653) | Parameterization and evolving collective kernels |
 | Practical scaling &amp; operator norms | [CompleteP](https://arxiv.org/abs/2505.01618) &amp; [Modular Norm](https://arxiv.org/abs/2405.14813) | $1/L$ residual scaling, RMS-to-RMS norms and experimental scope |
 | Why scaling exponents change | [Feature learning and scaling laws](https://arxiv.org/abs/2409.17858) | Target difficulty relative to the initial kernel |
 | Oscillatory optimization | [Central flows](https://centralflows.github.io/) | Finite learning rates and deterministic versus stochastic dynamics |
-| Why transformer depth helps | [In-context regression scaling](https://arxiv.org/abs/2510.01098) &amp; [CoT expressivity](https://arxiv.org/abs/2310.07923) | Task covariance, context length and $\mathsf{TC}^0$ serial depth |
-| Compositional depth advantage | [Random Hierarchy Model](https://arxiv.org/abs/2307.02129) &amp; [Leap complexity](https://arxiv.org/abs/2302.11055) | Synthetic tree grammars and saddle-to-saddle training stages |
-| Singular geometry &amp; grokking | [Local Learning Coefficient](https://arxiv.org/abs/2308.12108) &amp; [Developmental landscape](https://arxiv.org/abs/2402.02364) | Bayesian RLCT asymptotics versus localized SGLD diagnostics |
+| Why transformer depth helps | [In-context regression scaling](https://arxiv.org/abs/2510.01098) &amp; [CoT expressivity](https://arxiv.org/abs/2310.07923) | Task covariance, context length and circuit depth |
+| Compositional depth advantage | [Random Hierarchy Model](https://arxiv.org/abs/2307.02129) &amp; [Leap complexity](https://arxiv.org/abs/2302.11055) | Tree grammars and stages of training |
+| Singular geometry &amp; grokking | [Local Learning Coefficient](https://arxiv.org/abs/2308.12108) &amp; [Developmental landscape](https://arxiv.org/abs/2402.02364) | RLCT and local sampling estimates |
 
-For a broader map, Simon and colleagues' April 2026 perspective
-**[There Will Be a Scientific Theory of Deep Learning](https://arxiv.org/abs/2604.21691)**
-brings together solvable models, tractable limits, macroscopic laws,
-hyperparameter theories and recurring phenomena under the proposed name
-*learning mechanics*. It is a research perspective and guide to open problems,
-rather than a completed unified theory.
+[Simon and colleagues (April 2026)](https://arxiv.org/abs/2604.21691)
+use the term *learning mechanics* for the broader effort to connect
+solvable models, scaling rules and observations about training. Their
+perspective, *There Will Be a Scientific Theory of Deep Learning*, is a
+guide to open questions.
 
-My reading of these results is that the field is making steady progress toward
-quantitative explanations of the learning process. The remaining challenge is
-to connect those explanations across regimes: from perturbative $L/n$ expansions
-to $O(1)$ feature learning, from Bayesian singular geometry to non-equilibrium
-SGD and spectral optimizers, and from simplified compositional tasks to the
-representations and algorithms learned by pretrained models.
+I would start with the example that opened this post.
+At 64 examples the fixed kernel wins. At 2,048 it trails both networks.
+Can we predict where the curves cross from the way training changes
+the similarity between inputs that share the same pair $x_0 x_1$?
+That would connect a measurement made during training to an error on
+examples the model has yet to see.
 
-Related on this blog: the
-[Random Matrices Meet Deep Learning series roadmap](rmt-deep-learning-series.html)
+The [Random Matrices Meet Deep Learning series roadmap](rmt-deep-learning-series.html)
 and the [Free Probability &amp; Deep Learning draft](free-probability-deep-learning.html)
-develop the spectral tools behind several of these questions.
+go further into the spectral tools used here.
